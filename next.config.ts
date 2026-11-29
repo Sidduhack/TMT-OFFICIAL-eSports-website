@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "6mb",
       // Proxy hostnames used by the Cloud preview panel in development.
       allowedOrigins: [
-        "pv-8843e546094c-a37l-3c662ce0-a4af-4a24-9435-34cc244d19cd.freebuff.site",
+        "pv-8843e546094c-a37l-18b8bb8e-6e86-4d11-b10c-68ee39a012ab.freebuff.site",
         "localhost:3000",
       ],
     },
@@ -44,8 +44,8 @@ const nextConfig: NextConfig = {
   },
   // Hostnames used by this chat's Cloud preview panel (dev only).
   allowedDevOrigins: [
-    "pv-8843e546094c-a37l-3c662ce0-a4af-4a24-9435-34cc244d19cd.freebuff.site",
-    "3i4fjvd45g-3000.agent37.app",
+    "pv-8843e546094c-a37l-18b8bb8e-6e86-4d11-b10c-68ee39a012ab.freebuff.site",
+    "6ctsw9d54w-3000.agent37.app",
   ],
 };
 
