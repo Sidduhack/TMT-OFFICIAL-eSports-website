@@ -249,3 +249,6 @@ public/images/         hero + tournament artwork (served as static files)
 ```
 
 No production data, password or secret is committed to this repository.
+
+**Git history:** The complete 5‑commit history has been pushed to GitHub at `https://github.com/Sidduhack/TMT-OFFICIAL-eSports-website` (branch `main`, 112 tracked files). The push used a transient credential helper so the token never entered the remote URL, argv or `.git/config`.
+
