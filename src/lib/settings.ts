@@ -8,7 +8,6 @@ export const SETTING_KEYS = {
   discordUrl: "site.discord_url",
   instagramUrl: "site.instagram_url",
   youtubeMain: "site.youtube_main",
-  youtubeAlt: "site.youtube_alt",
   contactPhone: "site.contact_phone",
   registrationPaused: "tournaments.registration_paused",
 } as const;
@@ -24,7 +23,6 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   [SETTING_KEYS.discordUrl]: "https://discord.gg/tmtofficial",
   [SETTING_KEYS.instagramUrl]: "https://www.instagram.com/tmt_official",
   [SETTING_KEYS.youtubeMain]: "https://www.youtube.com/@tmt_official-y2x",
-  [SETTING_KEYS.youtubeAlt]: "https://www.youtube.com/@TMTOFFICIAL",
   [SETTING_KEYS.contactPhone]: "",
   [SETTING_KEYS.registrationPaused]: "false",
 };

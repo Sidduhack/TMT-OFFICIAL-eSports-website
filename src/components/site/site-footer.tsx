@@ -6,7 +6,6 @@ export function SiteFooter({ settings }: { settings: Record<string, string> }) {
   const year = new Date().getFullYear();
   const socials = [
     { label: "YouTube", href: settings[SETTING_KEYS.youtubeMain] },
-    { label: "YouTube 2", href: settings[SETTING_KEYS.youtubeAlt] },
     { label: "Instagram", href: settings[SETTING_KEYS.instagramUrl] },
     { label: "Discord", href: settings[SETTING_KEYS.discordUrl] },
   ].filter((item) => Boolean(item.href));

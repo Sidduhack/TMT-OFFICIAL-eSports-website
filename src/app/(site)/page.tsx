@@ -403,7 +403,6 @@ export default async function HomePage() {
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             {[
               { href: settings[SETTING_KEYS.youtubeMain], label: "@tmt_official-y2x", copy: "Main channel — series, vlogs and tournament recaps." },
-              { href: settings[SETTING_KEYS.youtubeAlt], label: "@TMTOFFICIAL", copy: "Highlights, shorts and community clips." },
             ].map((channel) => (
               <a
                 key={channel.href}
