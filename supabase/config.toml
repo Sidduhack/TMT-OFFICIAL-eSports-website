@@ -1,0 +1,26 @@
+# TMT OFFICIAL — Supabase edge function config.
+#
+# The site does not use Supabase Auth, so `verify_jwt` is disabled for every
+# function and replaced by an HMAC-SHA256 request signature (TMT_INTERNAL_KEY)
+# or, for cron-sweep, TMT_CRON_KEY. See supabase/functions/_shared/auth.ts.
+#
+# Deploy:  supabase functions deploy --project-ref <ref> --no-verify-jwt
+#          (one deploy per project; each function only needs the keys of the
+#           projects it touches — see docs/supabase.md)
+
+project_id = "tmt-official"
+
+[functions.payment-verify]
+verify_jwt = false
+
+[functions.room-credentials]
+verify_jwt = false
+
+[functions.notify]
+verify_jwt = false
+
+[functions.upload-url]
+verify_jwt = false
+
+[functions.cron-sweep]
+verify_jwt = false
