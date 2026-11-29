@@ -17,3 +17,8 @@ next-env.d.ts
 *.log
 
 artifacts/
+/freebuff-sites-build/
+/freebuff.wrangler.jsonc
+/freebuff.open-next.config.ts
+/.open-next/
+/.wrangler/
