@@ -8,7 +8,7 @@ Cloudflare R2 remains the live application file store. Google Drive is a separat
 - `secondary`: second independent copy
 - `archive`: third independent copy
 
-A weekly GitHub Actions workflow exports the complete production D1 database, compresses the SQL dump, and sends it to the application's private backup-ingestion endpoint. The application encrypts the compressed archive with AES-256-GCM and uploads the same encrypted archive to all three connected Google Drive accounts using Drive API resumable uploads.
+A weekly GitHub Actions workflow exports the complete production D1 database, compresses the SQL dump, and sends it to the application's private backup-ingestion endpoint. The runner encrypts the compressed archive with AES-256-GCM before sending it to the application. The application does not receive plaintext SQL; it verifies the archive header and uploads the encrypted bytes to all three connected Google Drive accounts using Drive API resumable uploads.
 
 The full D1 export covers identity, tournament, payment, content, and audit tables in one consistent SQL archive. It is not a set of separate partial database exports.
 
@@ -21,7 +21,7 @@ No automatic retention deletion is enabled. Remove old copies manually only afte
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
 - `GOOGLE_REDIRECT_URI` — exact callback URL, e.g. `https://ff.tmtofficial.in/api/admin/storage/callback`
-- `BACKUP_ENCRYPTION_KEY` — 32 random bytes, encoded as 64 hexadecimal characters or base64
+- `GOOGLE_TOKEN_ENCRYPTION_KEY` — 32 random bytes, encoded as 64 hexadecimal characters or base64
 - `BACKUP_INGEST_TOKEN` — long random bearer token
 
 Generate keys locally; never paste them into ChatGPT or commit them:
@@ -31,13 +31,13 @@ openssl rand -hex 32
 openssl rand -hex 48
 ```
 
-Use the first value for `BACKUP_ENCRYPTION_KEY` and the second for `BACKUP_INGEST_TOKEN`. Configure them with Wrangler secrets for the production Worker. Do not use either key as a public environment variable.
+Use the first value for `GOOGLE_TOKEN_ENCRYPTION_KEY` and the second for `BACKUP_INGEST_TOKEN`. Generate a separate 32-byte `BACKUP_ARCHIVE_ENCRYPTION_KEY` and store it only as a GitHub Actions secret. Configure them with Wrangler secrets for the production Worker. Do not use either key as a public environment variable.
 
 ### GitHub Actions secrets
 
 - `CLOUDFLARE_API_TOKEN` — scoped to the production account and D1 database export/read operations required by Wrangler
 - `BACKUP_INGEST_URL` — full URL to `/api/internal/backups/ingest`
-- `BACKUP_INGEST_TOKEN` — same value as the Worker secret
+- `BACKUP_INGEST_TOKEN` — same value as the Worker secret\n- `BACKUP_ARCHIVE_ENCRYPTION_KEY` — 32-byte archive encryption key (same value used by the restore script)
 
 The workflow runs Sundays at 03:00 UTC and can also be started manually from GitHub Actions. GitHub scheduled workflows run only from the repository's default branch; merge this workflow to the default branch only after review and approval.
 
@@ -49,7 +49,7 @@ The workflow runs Sundays at 03:00 UTC and can also be started manually from Git
 4. Configure the OAuth client ID and secret as Worker secrets.
 5. Open `/admin/storage` as an Admin or Super Admin.
 6. Connect each account to its fixed slot (primary, secondary, archive).
-7. The app requests offline access and the `drive.file` scope. It creates a dedicated `TMT OFFICIAL Backups` folder in each account.
+7. The token-encryption key and archive-encryption key are different secrets. Keep offline recovery copies of both; losing the archive key makes existing encrypted backups unrecoverable. The app requests offline access and the `drive.file` scope. It creates a dedicated `TMT OFFICIAL Backups` folder in each account.
 
 OAuth refresh tokens are encrypted in D1 using AES-256-GCM. They are never returned to the browser.
 
@@ -69,7 +69,7 @@ npx wrangler d1 execute tmt-official-prod --remote --file=./src/db/migrations/00
 
 ## Restore
 
-Download a `.tmtenc` file from any connected Drive. On a trusted machine, set `BACKUP_ENCRYPTION_KEY` and run:
+Download a `.tmtenc` file from any connected Drive. On a trusted machine, set `BACKUP_ARCHIVE_ENCRYPTION_KEY` and run:
 
 ```bash
 node scripts/decrypt-backup.mjs downloaded-backup.tmtenc restored.sql
@@ -79,7 +79,7 @@ Inspect the SQL file and restore to a separate test D1 database first. A product
 
 ## Limits and operational notes
 
-- The ingestion endpoint accepts compressed archives up to 40 MiB. Increase this only after reviewing Cloudflare request limits and memory usage.
+- The ingestion endpoint accepts encrypted archives up to 40 MiB. Increase this only after reviewing Cloudflare request limits and memory usage.
 - D1 export can temporarily make the database unavailable while an export is in progress; schedule backups during low traffic.
 - Every configured Drive destination must upload successfully for the run to be marked successful. Partial uploads are recorded as partial/failed and must be repaired.
 - Upload size is verified and the encrypted archive SHA-256 is recorded in D1.
