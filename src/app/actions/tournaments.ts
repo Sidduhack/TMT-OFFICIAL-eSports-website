@@ -71,7 +71,7 @@ export async function registerForTournamentAction(
 
   const timestamp = nowIso();
   const registrationId = newId();
-  const status = "confirmed";
+  const status = "under_review";
 
   // Capacity check and insert happen in one statement so two players racing for
   // the last slot cannot both succeed.
@@ -82,7 +82,7 @@ export async function registerForTournamentAction(
        SELECT ?, ?, ?, ?, ?, NULL, NULL, ?, ?
         WHERE (
           SELECT COUNT(*) FROM tournament_registrations
-           WHERE tournament_id = ? AND status = 'confirmed'
+           WHERE tournament_id = ? AND status IN ('confirmed','under_review')
         ) < ?`,
       registrationId,
       tournament.id,
@@ -100,23 +100,11 @@ export async function registerForTournamentAction(
     throw error;
   }
 
-  {
-    await execute(
-      `UPDATE tournament_registrations
-          SET slot_no = (SELECT COUNT(*) FROM tournament_registrations
-                          WHERE tournament_id = ? AND status = 'confirmed' AND id <> ?) + 1
-        WHERE id = ?`,
-      tournament.id,
-      registrationId,
-      registrationId
-    );
-  }
-
   await notifyUser({
     userId: user.id,
-    title: "Slot confirmed",
-    body: `You are confirmed for ${tournament.title}. Room details appear here before the match.`,
-    type: "success",
+    title: "Registration received",
+    body: `Your registration for ${tournament.title} is awaiting organiser approval. Your slot will be assigned after approval.`,
+    type: "info",
     link: `/matches/${tournament.slug}`,
   });
 
@@ -126,8 +114,8 @@ export async function registerForTournamentAction(
   await notifyUsers(
     staff.map((s) => s.id),
     {
-      title: "New confirmed registration",
-      body: `${user.fullName} registered for ${tournament.title}.`,
+      title: "Registration awaiting approval",
+      body: `${user.fullName} submitted a registration for ${tournament.title}.`,
       type: "info",
       link: "/admin/matches",
     }
@@ -145,9 +133,7 @@ export async function registerForTournamentAction(
   revalidatePath(`/matches/${tournament.slug}`);
   revalidatePath("/my-matches");
   revalidatePath("/dashboard");
-  return succeed(
-    "Slot confirmed. See you in the lobby."
-  );
+  return succeed("Registration submitted. Your slot will be assigned after organiser approval.");
 }
 
 export async function cancelRegistrationAction(
