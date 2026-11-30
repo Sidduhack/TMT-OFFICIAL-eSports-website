@@ -1,123 +1,122 @@
 # Deployment
 
-The app currently targets **Cloudflare Workers** with **D1** (database) and **R2** (uploads)
-bindings, built by `@opennextjs/cloudflare`. This guide covers direct deployment to your own
-Cloudflare account only. The five-project Supabase schema and Edge Functions are present in the
-repository, but the application data layer has **not** completed its D1-to-Supabase cutover.
+The app currently targets **Cloudflare Workers** with **D1** (database) and **R2** (uploads),
+built by `@opennextjs/cloudflare`. The five-project Supabase schema and Edge Functions are present
+in the repository, but the application data layer has **not** completed its D1-to-Supabase cutover.
 Do not remove the D1/R2 bindings or deploy the Supabase architecture until that migration is
 implemented and verified.
 
+Production resources are already provisioned in the intended Cloudflare account:
+
+- Account ID: `c3a62b776b162e2bb6653d458b66527a`
+- D1: `tmt-official-prod` (`9bbc0c8a-b38d-4e24-9f2a-e94e5b21b3ff`)
+- R2: `tmt-official-prod-files`
+
+The root `wrangler.jsonc` is the production Worker configuration. Keep
+`wrangler.dev.jsonc` isolated for local development. Do not create duplicate production
+resources or change DNS as part of configuration work.
+
 ---
 
-## 1. Build verification (always first)
+## 1. Build verification
 
 ```bash
 npm ci
 npm run typecheck
 npm run build
+npm run cf:build
 ```
 
-Every database-backed route is `export const dynamic = "force-dynamic"`, so the production build
-must never need a live database. If the build starts printing SQL errors, a page is missing that
-export.
+The local Cloudflare build uses `wrangler.dev.jsonc`. The production-config build is:
+
+```bash
+npm run cf:build:prod
+```
+
+Building does not deploy the Worker or execute remote database migrations.
 
 ---
 
-## 2. Manual deployment to your own Cloudflare account
+## 2. Production configuration review
 
-### 2.1 Provision storage
+Before any future deployment, verify the root `wrangler.jsonc` contains:
 
-```bash
-npx wrangler login
-npx wrangler d1 create tmt-official                 # note the database_id it prints
-npx wrangler r2 bucket create tmt-official-files
-```
+- Worker name: `tmt-official-prod`
+- Account ID: `c3a62b776b162e2bb6653d458b66527a`
+- D1 binding: `DB` → `tmt-official-prod`
+- R2 binding: `FILES` → `tmt-official-prod-files`
+- Static assets binding: `ASSETS` → `.open-next/assets`
 
-Create `wrangler.jsonc` in the project root with the worker name, compatibility date and both
-bindings (mirroring `wrangler.dev.jsonc`, but with the real `database_id`):
+The production configuration intentionally does not declare a custom domain, route, or DNS record.
+Those must be configured separately only after explicit authorization.
 
-```jsonc
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tmt-official",
-  "main": ".open-next/worker.js",
-  "compatibility_date": "2025-03-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "d1_databases": [
-    { "binding": "DB", "database_name": "tmt-official", "database_id": "<real-id>" }
-  ],
-  "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "tmt-official-files" }
-  ]
-}
-```
-
-### 2.2 Create the schema
-
-```bash
-npx wrangler d1 execute tmt-official --remote --file=./src/db/migrations/0001_init.sql
-```
-
-Confirm it applied:
-
-```bash
-npx wrangler d1 execute tmt-official --remote --command "SELECT name FROM sqlite_master WHERE type='table';"
-```
-
-### 2.3 Build and deploy
-
-```bash
-npm run cf:build        # opennextjs-cloudflare build
-npx wrangler deploy
-```
-
-`npm run cf:preview` runs the built worker locally in workerd for a final smoke test.
-
-### 2.4 First admin
-
-Open `https://<your-domain>/setup` on the deployed site and create the Super Admin. The route is
-reachable only while the `users` table is empty. Configure the required `SETUP_TOKEN` secret
-before opening the setup page:
-
-```bash
-npx wrangler secret put SETUP_TOKEN
-```
-
-After the first account exists, `/setup` returns 404 — no default admin, no seeded production
-password.
+Do not run `wrangler d1 create` or `wrangler r2 bucket create`: the production resources
+already exist.
 
 ---
 
-## 3. Operational notes
+## 3. Database migrations
 
-- **Migrations:** append new files under `src/db/migrations/` and apply them with
-  `wrangler d1 execute ... --remote --file=...`. Never edit `0001_init.sql` after a database has been
-  created from it.
+The production database schema has not been confirmed as applied. Before any future live
+migration, review the migration files and take a backup. A remote migration is a production
+data change and requires separate authorization.
+
+For local development only:
+
+```bash
+npm run db:local
+```
+
+Never edit `src/db/migrations/0001_init.sql` after a database has been created from it.
+Append new migration files instead.
+
+---
+
+## 4. Future deployment gate
+
+Deployment is **not authorized by this configuration change**. Before deployment, separately
+confirm all of the following:
+
+1. Production build succeeds with `npm run cf:build:prod`.
+2. Required Worker secrets and environment variables are configured securely in Cloudflare.
+3. The production D1 schema and migration state are reviewed.
+4. R2 access and private-file behavior are tested.
+5. The intended hostname and DNS plan are explicitly approved.
+6. Free-tier usage is checked; do not enable paid upgrades or automatic paid services.
+
+Only after those checks and explicit deployment approval should a deployment command be run.
+
+---
+
+## 5. Operational notes
+
 - **Uploads:** stored in R2 and streamed through `/api/files/[...path]`, which checks session and
-  role. Do not make the bucket public — keep screenshots private.
+  role. Keep the bucket private; screenshots and results must not be publicly exposed.
 - **Sessions:** stored in D1; deleting a row revokes that device immediately. Password changes revoke
   every other session for the account.
-- **Rate limits:** `rate_limits` rows are pruned opportunistically; no cron trigger is required.
-- **Backups:** `wrangler d1 export <name> --remote --output=backup.sql` before schema changes.
-- **Custom domain:** add it in the Cloudflare dashboard, then verify `/setup` self-disabled, the
-  security headers in `next.config.ts` are present (`curl -I`) and private upload URLs return `403`
-  for anonymous requests.
-- **Never** run `scripts/seed.mjs` against production; it inserts demo tournaments and accounts.
+- **Backups:** export D1 before schema changes and store backups securely. Do not expose backup
+  files publicly.
+- **First admin:** configure the required `SETUP_TOKEN` secret before using `/setup`. The route
+  must become unavailable after the first account exists.
+- **Demo data:** never run `scripts/seed.mjs` against production; it inserts demo tournaments and
+  accounts.
+- **Payments:** paused. Free matches only; do not enable or test payment flows in this MVP.
 
 ---
 
-## 4. Post-deploy verification
+## 6. Post-deploy verification (future task)
 
-```bash
-curl -I https://<domain>/            # 200 + security headers
-curl -I https://<domain>/admin       # 307 -> /login?next=/admin
-curl -s https://<domain>/leaderboard | grep -c "All-time"   # page renders from D1
-```
+After a separately authorized deployment, verify:
 
-Then, signed in as Super Admin: create a free tournament, register a throwaway player, approve or
-reject the request from the tournament admin page, publish a room, verify that only an approved
-participant can reveal credentials, enter and publish results, and check `/leaderboard` reflects
-them. Also verify a rejected or cancelled player can submit a fresh registration. Every step must
-hit the database — if anything shows a hard-coded number, it is a bug, not a demo. Payments are
-paused and must not be tested or enabled in this MVP.
+- `/` returns successfully with security headers.
+- `/admin` redirects unauthenticated users to login.
+- Database-backed pages render real D1 data, not hard-coded demo values.
+- A free tournament can be created and registered for.
+- Admin approval/rejection and capacity handling work correctly.
+- Room credentials are visible only to approved participants.
+- Result publication updates the leaderboard.
+- Rejected or cancelled players can submit a fresh registration.
+- Anonymous users cannot access private uploads.
+
+Do not perform these production tests until deployment and test-account use are explicitly
+approved.
