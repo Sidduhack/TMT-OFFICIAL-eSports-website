@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "db:local": "wrangler d1 execute DB --local --file=./src/db/migrations/0001_init.sql --config=./wrangler.dev.jsonc",
+    "db:local": "wrangler d1 execute DB --local --file=./src/db/migrations/0001_init.sql --config=./wrangler.dev.jsonc && wrangler d1 execute DB --local --file=./src/db/migrations/0002_google_drive_backups.sql --config=./wrangler.dev.jsonc",
     "db:seed:local": "node ./scripts/seed.mjs",
     "cf:build": "opennextjs-cloudflare build --config=wrangler.dev.jsonc",
     "cf:build:prod": "opennextjs-cloudflare build --config=wrangler.jsonc",
@@ -37,4 +37,3 @@
     "typescript": "^5.9.0",
     "wrangler": "4.148.0"
   }
-}
