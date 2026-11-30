@@ -67,23 +67,23 @@ const tournaments = [
     rules: "Only mobile devices are allowed.\nTeaming, hacks or third-party tools lead to a permanent ban.\nJoin the custom room 10 minutes before start.\nScreenshot your final placement.",
   },
   {
-    id: "seed-t-duo-paid",
+    id: "seed-t-duo-free",
     slug: "tmt-duo-clash",
-    title: "TMT Duo Clash — ₹3,000 Prize Pool",
+    title: "TMT Duo Clash — Free Entry",
     description:
-      "Competitive duo lobby with manual payment verification. Both teammates must be on the roster before registering.",
+      "Competitive free-entry duo lobby. Both teammates must be on the roster before registering.",
     banner: "/images/tournament-squad.jpg",
     mode: "duo",
     map: "Purgatory",
     date: dateOnly(4),
     time: "21:00",
     deadline: iso(3, 19),
-    fee: 49,
+    fee: 0,
     prize: 3000,
     slots: 32,
     status: "registration_open",
     featured: 0,
-    rules: "Entry fee is ₹49 per team.\nPayments are verified manually before slots are confirmed.\nNo emulator players.\nRoom credentials unlock for confirmed teams only.",
+    rules: "Free entry.\nBoth teammates must be registered before the match.\nNo emulator players.\nRoom credentials unlock for confirmed teams only.",
   },
   {
     id: "seed-t-squad-open",
@@ -166,10 +166,10 @@ for (const tournament of tournaments) {
   );
 }
 
-// A demo duo team with a confirmed registration (free event style verification).
+// A demo duo team for a free-entry tournament.
 statements.push(
   `INSERT INTO teams (id, tournament_id, name, tag, leader_id, created_at, updated_at)
-   VALUES ('seed-team-nightowls', 'seed-t-duo-paid', 'Night Owls', 'NOWL', 'seed-player-ishaan', '${now}', '${now}');`
+   VALUES ('seed-team-nightowls', 'seed-t-duo-free', 'Night Owls', 'NOWL', 'seed-player-ishaan', '${now}', '${now}');`
 );
 statements.push(
   `INSERT INTO team_members (id, team_id, user_id, member_role, joined_at) VALUES
@@ -183,14 +183,10 @@ statements.push(
    VALUES ('seed-reg-solo-1', 'seed-t-solo-open', 'seed-player-aarav', NULL, 'confirmed', 1, NULL, '${now}', '${now}');`
 );
 
-// Duo team registration awaiting payment verification
+// Duo team registration confirmed for the free event.
 statements.push(
   `INSERT INTO tournament_registrations (id, tournament_id, user_id, team_id, status, slot_no, notes, created_at, updated_at)
-   VALUES ('seed-reg-duo-1', 'seed-t-duo-paid', 'seed-player-ishaan', 'seed-team-nightowls', 'under_review', NULL, NULL, '${now}', '${now}');`
-);
-statements.push(
-  `INSERT INTO payments (id, registration_id, user_id, amount, method, reference, screenshot_url, status, admin_note, reviewed_by, reviewed_at, created_at, updated_at)
-   VALUES ('seed-pay-1', 'seed-reg-duo-1', 'seed-player-ishaan', 49, 'upi', 'DEMO-UPI-4471', NULL, 'under_review', NULL, NULL, NULL, '${now}', '${now}');`
+   VALUES ('seed-reg-duo-1', 'seed-t-duo-free', 'seed-player-ishaan', 'seed-team-nightowls', 'confirmed', 1, NULL, '${now}', '${now}');`
 );
 
 // Completed tournament: registrations, room, results, leaderboard entries
