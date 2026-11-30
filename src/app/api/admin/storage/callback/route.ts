@@ -60,6 +60,13 @@ export async function GET(request: Request) {
     return Response.redirect(new URL("/admin/storage?error=google-profile-failed", url), 303);
   }
 
+  const driveCheck = await fetch("https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)", {
+    headers: { Authorization: `Bearer ${tokens.access_token}` },
+  });
+  if (!driveCheck.ok) {
+    return Response.redirect(new URL("/admin/storage?error=drive-api-access-failed", url), 303);
+  }
+
   const email = profile.email.toLowerCase();
   const duplicate = await one<{ slot: string }>(
     "SELECT slot FROM google_drive_connections WHERE account_email = ? AND slot <> ? LIMIT 1",
@@ -75,17 +82,17 @@ export async function GET(request: Request) {
   await execute(
     `INSERT INTO google_drive_connections
       (id, slot, account_email, refresh_token_ciphertext, refresh_token_iv, folder_id, status, last_verified_at, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, NULL, 'connected', NULL, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, NULL, 'connected', ?, ?, ?, ?)
      ON CONFLICT(slot) DO UPDATE SET
        account_email = excluded.account_email,
        refresh_token_ciphertext = excluded.refresh_token_ciphertext,
        refresh_token_iv = excluded.refresh_token_iv,
        folder_id = NULL,
        status = 'connected',
-       last_verified_at = NULL,
+       last_verified_at = excluded.last_verified_at,
        created_by = excluded.created_by,
        updated_at = excluded.updated_at`,
-    newId(), record.slot, email, encrypted.ciphertext, encrypted.iv, user.id, now, now
+    newId(), record.slot, email, encrypted.ciphertext, encrypted.iv, now, user.id, now, now
   );
 
   return Response.redirect(
