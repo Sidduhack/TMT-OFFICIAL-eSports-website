@@ -21,6 +21,7 @@ export async function GET(request: Request) {
   }
   const redirectUri = env.GOOGLE_REDIRECT_URI ?? new URL("/api/admin/storage/callback", url).toString();
   const state = randomState();
+  await execute("DELETE FROM google_drive_oauth_states WHERE expires_at < ?", Math.floor(Date.now() / 1000));
   await execute(
     "INSERT INTO google_drive_oauth_states (state_hash, slot, created_by, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
     await sha256Hex(state),
