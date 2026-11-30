@@ -229,10 +229,14 @@ export async function createTeamAction(_prev: ActionState, formData: FormData): 
   if (!parsed.success) return fail("Check the team details.", parsed.errors);
 
   const tournament = await getTournamentById(tournamentId);
-  if (!tournament) return fail("Tournament not found.");
+  if (!tournament || tournament.archived_at) return fail("Tournament not found or unavailable.");
   if (tournament.game_mode === "solo") return fail("Solo tournaments do not use teams.");
+  if (tournament.entry_fee !== 0) return fail("Teams are available only for free tournaments during this MVP.");
   if (!["registration_open", "upcoming"].includes(tournament.status)) {
     return fail("Team creation is closed for this tournament.");
+  }
+  if (new Date(tournament.registration_deadline).getTime() < Date.now()) {
+    return fail("The registration deadline has passed.");
   }
 
   const alreadyInTeam = await one<{ id: string }>(
