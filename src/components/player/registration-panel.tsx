@@ -2,17 +2,15 @@ import Link from "next/link";
 import { Alert, Badge, ButtonLink, Divider } from "@/components/ui";
 import { ConfirmSubmit } from "@/components/client/confirm-submit";
 import { RegisterForm } from "./register-form";
-import { PaymentForm } from "./payment-form";
 import { RoomCredentials } from "./room-credentials";
 import { cancelRegistrationAction } from "@/app/actions/tournaments";
-import type { PaymentRow, RegistrationRow, SessionUser } from "@/lib/types";
+import type { RegistrationRow, SessionUser } from "@/lib/types";
 import type { TeamContext, TournamentWithCounts } from "@/lib/queries";
 import {
   availableSlots,
   formatDateTime,
   formatINR,
   isRegistrationOpen,
-  paymentStatusMeta,
   registrationStatusMeta,
   teamSizeFor,
 } from "@/lib/format";
@@ -21,18 +19,14 @@ export function RegistrationPanel({
   tournament,
   user,
   registration,
-  payment,
   team,
   roomPublished,
-  settings,
 }: {
   tournament: TournamentWithCounts;
   user: SessionUser | null;
   registration: RegistrationRow | null;
-  payment: PaymentRow | null;
   team: TeamContext | null;
   roomPublished: boolean;
-  settings: Record<string, string>;
 }) {
   const slots = availableSlots(tournament);
   const open = isRegistrationOpen(tournament);
@@ -85,16 +79,6 @@ export function RegistrationPanel({
             </p>
           ) : null}
 
-          {payment ? (
-            <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] uppercase tracking-[0.16em] text-steel-500">Payment</p>
-                <Badge tone={paymentStatusMeta[payment.status].tone}>{paymentStatusMeta[payment.status].label}</Badge>
-              </div>
-              <p className="mt-2 font-mono text-[11px] text-steel-300">Ref: {payment.reference}</p>
-              {payment.admin_note ? (
-                <p className="mt-1 text-[11px] leading-relaxed text-steel-400">Note: {payment.admin_note}</p>
-              ) : null}
             </div>
           ) : null}
 
@@ -110,27 +94,12 @@ export function RegistrationPanel({
             </div>
           ) : null}
 
-          {registration.status === "under_review" ? (
-            <Alert tone="info">
-              Payment proof received. The payments team verifies entries manually — you will be notified once approved.
-            </Alert>
-          ) : null}
-
-          {["pending_payment", "rejected"].includes(registration.status) && tournament.entry_fee > 0 ? (
-            <PaymentForm
-              registrationId={registration.id}
-              amount={tournament.entry_fee}
-              upiId={settings["payments.upi_id"] ?? ""}
-              upiName={settings["payments.upi_name"] ?? ""}
-              note={settings["payments.note"] ?? ""}
-            />
-          ) : null}
 
           {["pending_payment", "under_review", "rejected", "confirmed"].includes(registration.status) && open ? (
             <ConfirmSubmit
               label="Cancel registration"
               title="Cancel this registration?"
-              description="Your slot is released immediately. Approved payments are marked for manual refund by the payments team."
+              description="Your free tournament slot is released immediately."
               confirmLabel="Cancel registration"
               action={cancelRegistrationAction}
               hiddenFields={{ registrationId: registration.id }}
