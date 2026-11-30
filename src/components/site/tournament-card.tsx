@@ -71,8 +71,8 @@ export function TournamentCard({
           </div>
           <div className="text-right">
             <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-steel-500">Entry</p>
-            <p className={cn("font-display text-lg font-semibold", tournament.entry_fee === 0 ? "text-emerald-300" : "text-white")}>
-              {tournament.entry_fee === 0 ? "Free" : formatINR(tournament.entry_fee)}
+            <p className="font-display text-lg font-semibold text-emerald-300">
+              Free
             </p>
           </div>
         </div>
