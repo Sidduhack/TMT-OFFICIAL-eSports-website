@@ -218,7 +218,7 @@ export default async function HomePage() {
                   <div>
                     <p className="text-[9px] uppercase tracking-[0.2em] text-steel-500">Entry</p>
                     <p className="font-display text-2xl font-semibold text-white">
-                      {featured[0].entry_fee === 0 ? "Free" : formatINR(featured[0].entry_fee)}
+                      Free
                     </p>
                   </div>
                   <div>
@@ -273,7 +273,7 @@ export default async function HomePage() {
           {[
             { step: "01", title: "Create your account", copy: "Register with your email and link your Free Fire name and UID." },
             { step: "02", title: "Pick a tournament", copy: "Filter by solo, duo or squad. Check schedule, prize pool and rules." },
-            { step: "03", title: "Lock your slot", copy: "Free entry confirms instantly. Paid entry confirms after payment verification." },
+            { step: "03", title: "Lock your slot", copy: "Choose a free lobby and confirm your slot instantly." },
             { step: "04", title: "Enter the room", copy: "Room ID and password unlock for confirmed players before the match." },
           ].map((item) => (
             <div key={item.step} className="panel relative overflow-hidden p-6">
@@ -540,7 +540,7 @@ export default async function HomePage() {
             <p className="mt-5 text-[11px] text-steel-500">
               {results.length > 0
                 ? `Last result published ${relativeTime(results[0].created_at)}`
-                : "Fair play verified · Manual payment review · Published results"}
+                : "Free entry · Fair play verified · Published results"}
             </p>
           </div>
         </div>
