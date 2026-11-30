@@ -3,6 +3,7 @@ import { z } from "zod";
 const emailField = z
   .string()
   .trim()
+  .toLowerCase()
   .min(5, "Enter your email address")
   .max(180)
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, "Enter a valid email address");
