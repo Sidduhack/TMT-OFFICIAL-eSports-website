@@ -1,10 +1,10 @@
-import { execute, getEnv, newId, one } from "@/lib/db";
-import { encryptBackup, sha256Hex, uploadBackupToDrive } from "@/lib/google-drive-backups";
+import { execute, getEnv, newId } from "@/lib/db";
+import { sha256Hex, uploadBackupToDrive } from "@/lib/google-drive-backups";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-const MAX_COMPRESSED_BYTES = 40 * 1024 * 1024;
+const MAX_ENCRYPTED_BYTES = 40 * 1024 * 1024;
 const SLOTS = ["primary", "secondary", "archive"] as const;
 
 function constantTimeEqual(a: string, b: string): boolean {
@@ -16,7 +16,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 
 export async function POST(request: Request) {
   const env = await getEnv();
-  if (!env.BACKUP_INGEST_TOKEN || !env.BACKUP_ENCRYPTION_KEY) {
+  if (!env.BACKUP_INGEST_TOKEN) {
     return Response.json({ ok: false, error: "Backup ingestion is not configured." }, { status: 503 });
   }
   const auth = request.headers.get("authorization") ?? "";
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
   const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > MAX_COMPRESSED_BYTES) {
+  if (length > MAX_ENCRYPTED_BYTES) {
     return Response.json({ ok: false, error: "Compressed backup exceeds the 40 MB request limit." }, { status: 413 });
   }
   if (!request.headers.get("content-type")?.includes("application/gzip")) {
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   const startedAt = new Date().toISOString();
   await execute(
     "INSERT INTO backup_runs (id, filename, status, trigger_source, compressed_size, started_at) VALUES (?, ?, 'running', 'github_actions', ?, ?)",
-    runId, filename, compressed.byteLength, startedAt
+    runId, filename, compressedSize, startedAt
   );
 
   try {
