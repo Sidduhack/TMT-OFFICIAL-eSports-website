@@ -25,24 +25,24 @@ function encodeBase64(bytes: Uint8Array): string {
 }
 
 export async function encryptSecret(value: string, rawKey: string): Promise<{ ciphertext: string; iv: string }> {
-  const key = await crypto.subtle.importKey("raw", decodeKey(rawKey), "AES-GCM", false, ["encrypt"]);
+  const key = await crypto.subtle.importKey("raw", decodeKey(rawKey) as unknown as BufferSource, "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(value));
   return { ciphertext: encodeBase64(new Uint8Array(encrypted)), iv: encodeBase64(iv) };
 }
 
 export async function decryptSecret(ciphertext: string, iv: string, rawKey: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", decodeKey(rawKey), "AES-GCM", false, ["decrypt"]);
+  const key = await crypto.subtle.importKey("raw", decodeKey(rawKey) as unknown as BufferSource, "AES-GCM", false, ["decrypt"]);
   const plain = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: Uint8Array.from(atob(iv), (char) => char.charCodeAt(0)) },
+    { name: "AES-GCM", iv: Uint8Array.from(atob(iv), (char) => char.charCodeAt(0)) as unknown as BufferSource },
     key,
-    Uint8Array.from(atob(ciphertext), (char) => char.charCodeAt(0))
+    Uint8Array.from(atob(ciphertext), (char) => char.charCodeAt(0)) as unknown as BufferSource
   );
   return new TextDecoder().decode(plain);
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest("SHA-256", bytes as unknown as BufferSource);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -151,7 +151,7 @@ export async function uploadBackupToDrive(input: {
   const uploaded = await fetch(sessionUrl, {
     method: "PUT",
     headers: { "Content-Type": "application/octet-stream" },
-    body: input.encrypted,
+    body: input.encrypted as unknown as BodyInit,
   });
   const result = (await uploaded.json()) as { id?: string; size?: string; name?: string; appProperties?: Record<string, string> };
   if (!uploaded.ok || !result.id) throw new Error(`Google Drive upload failed: ${uploaded.status}`);
