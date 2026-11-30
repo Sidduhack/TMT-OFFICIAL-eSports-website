@@ -81,7 +81,7 @@ export default async function AdminStoragePage() {
         </div>
         <p className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-3 text-xs leading-relaxed text-amber-100/80">
           Backups include account identities, tournament records, payment records and audit data. They are encrypted
-          before upload. Never share the encryption key or downloaded backup files.
+          before upload. Never share either encryption key or downloaded backup files.
         </p>
       </section>
 
@@ -119,7 +119,7 @@ export default async function AdminStoragePage() {
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-steel-400">
           <li>Create a Google OAuth web application and enable Google Drive API.</li>
           <li>Add this exact authorized redirect URI: <code className="break-all text-ember-200">/api/admin/storage/callback</code> on your deployed app origin.</li>
-          <li>Configure GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI and BACKUP_ENCRYPTION_KEY as Worker secrets.</li>
+          <li>Configure GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI and GOOGLE_TOKEN_ENCRYPTION_KEY as Worker secrets.</li>
           <li>Connect each of your three Google accounts above, one slot at a time.</li>
           <li>Configure GitHub Actions secrets CLOUDFLARE_API_TOKEN, BACKUP_INGEST_URL and BACKUP_INGEST_TOKEN before enabling the weekly workflow.</li>
         </ol>
