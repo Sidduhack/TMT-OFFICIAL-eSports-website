@@ -36,13 +36,11 @@ export function RegistrationPanel({
     <aside className="glass-strong rounded-2xl p-5">
       <div className="flex items-center justify-between">
         <p className="eyebrow">Entry</p>
-        <p className="font-display text-xl font-semibold text-white">
-          "Free"
-        </p>
+        <p className="font-display text-xl font-semibold text-emerald-300">Free</p>
       </div>
 
       <div className="mt-4 space-y-2 text-[12px]">
-        <Row label="Prize pool" value={formatINR(tournament.prize_pool)} strong />
+        <Row label="Prize pool" value={new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(tournament.prize_pool)} strong />
         <Row label="Slots" value={`${tournament.confirmed_count ?? 0}/${tournament.max_slots}`} />
         <Row label="Available" value={slots > 0 ? `${slots} left` : "Full"} />
         <Row label="Format" value={tournament.game_mode.toUpperCase()} />
@@ -54,7 +52,7 @@ export function RegistrationPanel({
       {!user ? (
         <div className="space-y-3">
           <p className="text-[13px] leading-relaxed text-steel-300">
-            Sign in with your player account to lock a slot in this lobby.
+            Sign in with your player account to lock a free slot in this lobby.
           </p>
           <ButtonLink href={`/login?next=/matches/${tournament.slug}`} className="w-full">
             Sign in to register
@@ -78,13 +76,10 @@ export function RegistrationPanel({
             </p>
           ) : null}
 
-            </div>
-          ) : null}
-
           {registration.status === "confirmed" ? (
             <div className="space-y-3">
               <Alert tone="success">
-                You are confirmed. {roomPublished ? "Room details are live below." : "Room credentials drop before the match."}
+                Your free slot is confirmed. {roomPublished ? "Room details are live below." : "Room credentials drop before the match."}
               </Alert>
               {roomPublished ? <RoomCredentials tournamentId={tournament.id} /> : null}
               <ButtonLink href={`/room/${tournament.id}`} variant="secondary" className="w-full">
@@ -92,7 +87,6 @@ export function RegistrationPanel({
               </ButtonLink>
             </div>
           ) : null}
-
 
           {["pending_payment", "under_review", "rejected", "confirmed"].includes(registration.status) && open ? (
             <ConfirmSubmit
