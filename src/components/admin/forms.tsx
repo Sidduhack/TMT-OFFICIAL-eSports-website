@@ -91,9 +91,13 @@ export function TournamentForm({ tournament }: { tournament?: TournamentRow | nu
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Entry fee (₹)" htmlFor="t-fee" error={state.errors?.entryFee}>
-          <Input id="t-fee" name="entryFee" type="number" min={0} required defaultValue={tournament?.entry_fee ?? 0} />
-        </Field>
+        <div>
+          <input type="hidden" name="entryFee" value="0" />
+          <p className="mb-2 text-[11px] font-medium text-steel-400">Entry fee</p>
+          <div className="flex h-11 items-center rounded-xl border border-white/10 bg-white/[0.03] px-3 text-sm font-semibold text-emerald-300">
+            FREE — current MVP
+          </div>
+        </div>
         <Field label="Prize pool (₹)" htmlFor="t-prize" error={state.errors?.prizePool}>
           <Input id="t-prize" name="prizePool" type="number" min={0} required defaultValue={tournament?.prize_pool ?? 0} />
         </Field>
@@ -611,20 +615,7 @@ export function SettingsForm({ settings }: { settings: Record<string, string> })
       {state.message && !state.ok ? <Alert tone="error">{state.message}</Alert> : null}
 
       <div>
-        <p className="eyebrow mb-3">Payments</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="UPI ID" htmlFor="s-upi">
-            <Input id="s-upi" name="upiId" defaultValue={settings["payments.upi_id"] ?? ""} />
-          </Field>
-          <Field label="UPI account name" htmlFor="s-upiname">
-            <Input id="s-upiname" name="upiName" defaultValue={settings["payments.upi_name"] ?? ""} />
-          </Field>
-        </div>
-        <div className="mt-3">
-          <Field label="Payment instructions" htmlFor="s-paynote">
-            <Textarea id="s-paynote" name="paymentNote" className="min-h-20" defaultValue={settings["payments.note"] ?? ""} />
-          </Field>
-        </div>
+        <p className="eyebrow mb-3">Registrations</p>
         <div className="mt-3">
           <Checkbox
             name="registrationPaused"
