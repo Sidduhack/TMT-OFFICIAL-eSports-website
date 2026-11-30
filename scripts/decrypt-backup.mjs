@@ -8,14 +8,14 @@ import { promisify } from "node:util";
 const gunzipAsync = promisify(gunzip);
 const [, , inputPath, outputPath] = process.argv;
 if (!inputPath || !outputPath) {
-  console.error("Usage: BACKUP_ENCRYPTION_KEY=<64-char-hex-or-base64> node scripts/decrypt-backup.mjs <download.tmtenc> <backup.sql>");
+  console.error("Usage: BACKUP_ARCHIVE_ENCRYPTION_KEY=<64-char-hex-or-base64> node scripts/decrypt-backup.mjs <download.tmtenc> <backup.sql>");
   process.exit(2);
 }
-const rawKey = process.env.BACKUP_ENCRYPTION_KEY ?? "";
+const rawKey = process.env.BACKUP_ARCHIVE_ENCRYPTION_KEY ?? "";
 const key = /^[a-f0-9]{64}$/i.test(rawKey)
   ? Buffer.from(rawKey, "hex")
   : Buffer.from(rawKey, "base64");
-if (key.length !== 32) throw new Error("BACKUP_ENCRYPTION_KEY must decode to exactly 32 bytes.");
+if (key.length !== 32) throw new Error("BACKUP_ARCHIVE_ENCRYPTION_KEY must decode to exactly 32 bytes.");
 
 const archive = await readFile(inputPath);
 const magic = Buffer.from("TMTBKUP1");
