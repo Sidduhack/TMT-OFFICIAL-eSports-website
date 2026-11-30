@@ -5,9 +5,12 @@ databases) with **five edge functions** handling privileged and scheduled work.
 The Next.js app on Cloudflare keeps rendering and player-facing logic; Supabase
 owns the data.
 
-Nothing here is live yet: no keys are configured, so the existing D1/R2 path
-still serves every page. This document is the design, the migration SQL and the
-cutover plan.
+The application data layer still runs on D1/R2. The connected Supabase account
+currently exposes one active identity project; the other four required project
+instances have not been verified. The migration SQL and Edge Functions are
+prepared, but the five-project cutover is not complete. Do not treat this
+architecture as live until all five project URL/key pairs are configured and
+smoke-tested.
 
 **Git history:** The complete 5‑commit history has been pushed to GitHub at `https://github.com/Sidduhack/TMT-OFFICIAL-eSports-website` (branch `main`, 209 tracked files). The push used a transient credential helper so the token never entered the remote URL, argv or `.git/config`.
 
@@ -68,7 +71,7 @@ consistency problems in "Cross-database rules".
 
 | # | Project | Env pair | Migration |
 |---|---|---|---|
-| 1 | identity | `SUPA_IDENTITY_*` | `supabase/migrations/identity/0001_init.sql` |
+| 1 | identity | `SUPA_IDENTITY_*` | `0001_init.sql` then `0002_harden_identity_functions.sql` |
 | 2 | tournaments | `SUPA_TOURNAMENTS_*` | `supabase/migrations/tournaments/0001_init.sql` |
 | 3 | payments | `SUPA_PAYMENTS_*` | `supabase/migrations/payments/0001_init.sql` |
 | 4 | content | `SUPA_CONTENT_*` | `supabase/migrations/content/0001_init.sql` |
@@ -236,7 +239,11 @@ The platform limit is 25 customer variables per project; this uses 17.
 
 ## Applying the schemas
 
-Each project is separate, so each migration runs against its own project:
+Each project is separate, so each migration runs against its own project.
+For identity, apply `0001_init.sql` first and then
+`0002_harden_identity_functions.sql`. The second migration removes inherited
+`PUBLIC` execution from the session RPCs, grants them only to `service_role`,
+and pins the trigger function search path.
 
 ```bash
 # Option A — Supabase CLI
