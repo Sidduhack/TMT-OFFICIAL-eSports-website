@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:local": "wrangler d1 execute DB --local --file=./src/db/migrations/0001_init.sql --config=./wrangler.dev.jsonc",
     "db:seed:local": "node ./scripts/seed.mjs",
-    "cf:build": "opennextjs-cloudflare build",
-    "cf:preview": "opennextjs-cloudflare preview"
+    "cf:build": "opennextjs-cloudflare build --config=wrangler.dev.jsonc",
+    "cf:preview": "opennextjs-cloudflare build --config=wrangler.dev.jsonc && opennextjs-cloudflare preview --config=wrangler.dev.jsonc"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
