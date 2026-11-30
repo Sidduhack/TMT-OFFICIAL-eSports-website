@@ -84,7 +84,7 @@ export default async function AdminMatchesPage() {
                       ) : null}
                     </td>
                     <td className="px-4 py-3 text-right text-[12px] text-steel-300">
-                      "Free"
+                      Free
                       <p className="text-[10px] text-ember-300">{formatINR(tournament.prize_pool)}</p>
                     </td>
                     <td className="px-4 py-3">
