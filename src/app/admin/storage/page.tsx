@@ -13,8 +13,25 @@ const SLOT_INFO: Array<{ slot: Slot; title: string; purpose: string }> = [
   { slot: "archive", title: "Drive C · Archive", purpose: "Third independent archive copy" },
 ];
 
-export default async function AdminStoragePage() {
+function summarizeDestinations(raw: string, error: string | null): string {
+  try {
+    const values = JSON.parse(raw) as Record<string, { status?: string }>;
+    const summary = ["primary", "secondary", "archive"]
+      .map((slot) => `${slot}: ${values[slot]?.status ?? "pending"}`)
+      .join(" · ");
+    return error ? `${summary} — ${error}` : summary;
+  } catch {
+    return error ?? "No destination details";
+  }
+}
+
+export default async function AdminStoragePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ connected?: string; error?: string }>;
+}) {
   await requireRole(rolesWith("manage_settings"));
+  const params = await searchParams;
   const [connections, runs] = await Promise.all([
     all<{ slot: Slot; account_email: string; status: string; last_verified_at: string | null; updated_at: string }>(
       "SELECT slot, account_email, status, last_verified_at, updated_at FROM google_drive_connections ORDER BY slot"
@@ -35,6 +52,17 @@ export default async function AdminStoragePage() {
           Cloudflare R2 remains the live application file store.
         </p>
       </header>
+
+      {params.connected ? (
+        <p className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.05] p-3 text-xs text-emerald-200">
+          Google Drive connected to the {params.connected} destination.
+        </p>
+      ) : null}
+      {params.error ? (
+        <p className="rounded-xl border border-rose-400/20 bg-rose-400/[0.05] p-3 text-xs text-rose-200">
+          Google Drive connection failed: {params.error.replace(/-/g, " ")}. Check OAuth configuration and try again.
+        </p>
+      ) : null}
 
       <section className="grid gap-3 lg:grid-cols-3">
         {SLOT_INFO.map(({ slot, title, purpose }) => {
@@ -105,7 +133,7 @@ export default async function AdminStoragePage() {
                     <td className="px-5 py-3 text-steel-300">{run.filename}</td>
                     <td className="px-5 py-3 text-steel-400">{(run.compressed_size / 1024 / 1024).toFixed(2)} MB</td>
                     <td className="px-5 py-3"><span className={run.status === "success" ? "text-emerald-300" : run.status === "partial" ? "text-amber-300" : "text-rose-300"}>{run.status.toUpperCase()}</span></td>
-                    <td className="px-5 py-3 text-steel-500">{run.error ?? "All destinations verified"}</td>
+                    <td className="px-5 py-3 text-steel-500">{summarizeDestinations(run.destination_results, run.error)}</td>
                   </tr>
                 ))}
               </tbody>
