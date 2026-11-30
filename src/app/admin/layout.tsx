@@ -9,6 +9,8 @@ import { initials } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
+const PUBLIC_SITE_URL = "https://tmtofficial.in";
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/admin");
@@ -36,12 +38,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <aside className="border-b border-white/[0.07] bg-ink-900/60 px-4 py-4 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r lg:px-5 lg:py-6">
           <div className="flex items-center justify-between gap-3">
             <Logo />
-            <Link
-              href="/"
+            <a
+              href={PUBLIC_SITE_URL}
               className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-steel-400 transition hover:text-white lg:hidden"
             >
               Site
-            </Link>
+            </a>
           </div>
 
           <div className="mt-6 hidden rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 lg:block">
@@ -67,9 +69,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </div>
 
           <div className="mt-5 hidden border-t border-white/[0.07] pt-4 lg:block">
-            <Link href="/" className="block px-3 py-2 text-[12px] text-steel-400 transition hover:text-white">
+            <a href={PUBLIC_SITE_URL} className="block px-3 py-2 text-[12px] text-steel-400 transition hover:text-white">
               ← Back to site
-            </Link>
+            </a>
             <form action="/api/auth/logout" method="post">
               <button className="w-full rounded-lg px-3 py-2 text-left text-[12px] text-steel-400 transition hover:bg-white/[0.04] hover:text-white">
                 Sign out

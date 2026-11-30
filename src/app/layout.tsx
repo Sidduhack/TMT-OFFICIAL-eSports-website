@@ -3,7 +3,7 @@ import { Toaster } from "@/components/client/toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://tmtofficial.in"),
+  metadataBase: new URL("https://ff.tmtofficial.in"),
   title: {
     default: "TMT OFFICIAL — Free Fire Esports Tournaments India",
     template: "%s · TMT OFFICIAL",
@@ -16,13 +16,12 @@ export const metadata: Metadata = {
     "Free Fire esports India",
     "Garena Free Fire",
     "FF squad tournament",
-    "BGMI",
   ],
   openGraph: {
     title: "TMT OFFICIAL — Free Fire Esports",
     description:
       "Premium Free Fire tournaments for Indian players. Daily scrims, verified results, real prize pools.",
-    url: "https://tmtofficial.in",
+    url: "https://ff.tmtofficial.in",
     siteName: "TMT OFFICIAL",
     images: ["/images/hero-arena.jpg"],
     type: "website",

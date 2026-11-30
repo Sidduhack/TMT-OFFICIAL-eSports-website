@@ -3,17 +3,14 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
   images: {
-    // Images are served from our own worker/R2; no external optimizer is available.
+    // Images are served from our own Worker/R2; no external optimizer is available.
     unoptimized: true,
   },
   experimental: {
     serverActions: {
       bodySizeLimit: "6mb",
-      // Proxy hostnames used by the Cloud preview panel in development.
-      allowedOrigins: [
-        "pv-8843e546094c-a37l-18b8bb8e-6e86-4d11-b10c-68ee39a012ab.freebuff.site",
-        "localhost:3000",
-      ],
+      // Local development only. Production requests remain same-origin.
+      allowedOrigins: ["localhost:3000", "127.0.0.1:3000"],
     },
   },
   async headers() {
@@ -23,10 +20,8 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       {
-        // Next.js ships inline RSC bootstrap scripts and the 3D hero needs eval
-        // in development; in production unsafe-eval is locked down.
         key: "Content-Security-Policy",
-        value: function () {
+        value: (() => {
           const isDev = process.env.NODE_ENV === "development";
           const scriptSrc = isDev
             ? "'self' 'unsafe-inline' 'unsafe-eval'"
@@ -42,20 +37,15 @@ const nextConfig: NextConfig = {
             "base-uri 'self'",
             "form-action 'self'",
           ].join("; ");
-        }(),
+        })(),
       },
     ];
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
-  // Hostnames used by this chat's Cloud preview panel (dev only).
-  allowedDevOrigins: [
-    "pv-8843e546094c-a37l-18b8bb8e-6e86-4d11-b10c-68ee39a012ab.freebuff.site",
-    "6ctsw9d54w-3000.agent37.app",
-  ],
+  allowedDevOrigins: ["localhost", "127.0.0.1"],
 };
 
 export default nextConfig;
 
-// Makes D1 / R2 bindings available to `next dev` through Wrangler's platform proxy.
-// CSP: unsafe-eval allowed only in development; production locks it down (MED-06)
-initOpenNextCloudflareForDev({ configPath: "./freebuff.wrangler.jsonc" });
+// Use the repository's local Cloudflare bindings; no third-party preview config.
+initOpenNextCloudflareForDev({ configPath: "./wrangler.dev.jsonc" });
