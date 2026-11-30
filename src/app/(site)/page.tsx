@@ -66,7 +66,7 @@ export default async function HomePage() {
           {[
             { mode: "solo", label: "Solo", copy: "One player. One chance.", count: counts.solo, image: "/images/tournament-solo.jpg" },
             { mode: "duo", label: "Duo", copy: "Two names, one clutch.", count: counts.duo, image: "/images/tournament-squad.jpg" },
-            { mode: "squad", label: "Squad", copy: "Four players. Full send.", count: counts.squad, image: "/images/tournament-squad.jpg" },
+            { mode: "squad", label: "Squad", copy: "4–6 players. Full send.", count: counts.squad, image: "/images/tournament-squad.jpg" },
           ].map((category) => (
             <Link
               key={category.mode}
