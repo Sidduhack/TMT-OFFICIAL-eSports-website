@@ -366,14 +366,27 @@ export async function reviewRegistrationAction(formData: FormData): Promise<void
   const timestamp = nowIso();
   if (decision === "approve") {
     const updated = await execute(
-      `UPDATE tournament_registrations
+      `WITH RECURSIVE slot_numbers(n) AS (
+         SELECT 1
+         UNION ALL
+         SELECT n + 1 FROM slot_numbers WHERE n < ?
+       )
+       UPDATE tournament_registrations
           SET status = 'confirmed',
-              slot_no = (SELECT COUNT(*) + 1 FROM tournament_registrations
-                          WHERE tournament_id = ? AND status = 'confirmed'),
+              slot_no = (
+                SELECT MIN(n) FROM slot_numbers
+                 WHERE NOT EXISTS (
+                   SELECT 1 FROM tournament_registrations occupied
+                    WHERE occupied.tournament_id = ?
+                      AND occupied.status = 'confirmed'
+                      AND occupied.slot_no = slot_numbers.n
+                 )
+              ),
               updated_at = ?
         WHERE id = ? AND status = 'under_review'
           AND (SELECT COUNT(*) FROM tournament_registrations
                 WHERE tournament_id = ? AND status = 'confirmed') < ?`,
+      registration.max_slots,
       registration.tournament_id,
       timestamp,
       registration.id,
