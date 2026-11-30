@@ -23,7 +23,7 @@ no mocked tournaments, no fake payment confirmations, no placeholder admin crede
 | --- | --- |
 | `/` | Cinematic hero, live/upcoming tournaments, prize pool stats, leaderboard preview, sponsors, YouTube, community CTA |
 | `/matches` | All tournaments with status/format filters and search |
-| `/matches/[slug]` | Briefing, prize breakdown, rules, registered roster, countdown and free registration |
+| `/matches/[slug]` | Briefing, prize breakdown, rules, registered roster, countdown and free registration request |
 | `/leaderboard` | DB-backed standings for daily / weekly / monthly / all-time windows |
 | `/about` | Brand story, format explainers, fair-play and support sections |
 | `/contact` | Contact form persisted to the database, visible in the admin inbox |
@@ -108,7 +108,7 @@ secrets in the hosting environment — never commit them.
 
 | Variable | Purpose |
 | --- | --- |
-| `SETUP_TOKEN` | Extra gate for `/setup`. Empty = DB-emptiness check only |
+| `SETUP_TOKEN` | Required shared secret for the one-time `/setup` bootstrap |
 | `APP_URL` | Absolute base URL used in password-reset emails and links |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Transactional email. Without a key, reset links are logged server-side and admins can still issue them |
 | `PHONEPE_MERCHANT_ID`, `PHONEPE_SALT_KEY`, `PHONEPE_SALT_INDEX`, `PHONEPE_ENV` | Reserved for a future payment release; no payment collection or verification is active |
@@ -204,10 +204,10 @@ Manual flows covered against a live instance:
 
 1. Register → login → logout, and logged-in redirects from `/login` and `/register`
 2. `/setup` bootstrap then self-disable
-3. Free registration → `confirmed` with a slot; duplicate registration refused
+3. Free registration → `under_review`; admin approval assigns a slot and changes it to `confirmed`; rejection is recorded; cancelled/rejected players can reapply
 4. Paid tournament creation is rejected by the server while the free-only MVP is active
 5. Payment submission and review actions return a disabled response
-6. Squad creation, invitations, roster limits
+6. Squad creation, invitations, roster limits, one-team-per-player checks and roster lock after registration
 7. Published room → confirmed participant reveals credentials; non-participant stays locked; audit
    entry written
 8. Published results → leaderboard windows (daily empty, weekly/all-time populated)
