@@ -12,7 +12,7 @@ export interface AppEnv {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REDIRECT_URI?: string;
-  BACKUP_ENCRYPTION_KEY?: string;
+  GOOGLE_TOKEN_ENCRYPTION_KEY?: string;
   BACKUP_INGEST_TOKEN?: string;
 }
 
