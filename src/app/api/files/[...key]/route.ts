@@ -20,7 +20,7 @@ export async function GET(_request: Request, context: { params: Promise<{ key: s
   const object = await env.FILES.get(path);
   if (!object) return new Response("Not found", { status: 404 });
 
-  const isPrivate = path.startsWith("payments/");
+  const isPrivate = path.startsWith("payments/") || path.startsWith("results/");
   return new Response(object.body, {
     headers: {
       "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
