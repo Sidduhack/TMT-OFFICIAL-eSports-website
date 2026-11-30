@@ -9,6 +9,7 @@ import type { TeamContext, TournamentWithCounts } from "@/lib/queries";
 import {
   availableSlots,
   formatDateTime,
+  formatINR,
   isRegistrationOpen,
   registrationStatusMeta,
   teamSizeFor,
@@ -40,7 +41,7 @@ export function RegistrationPanel({
       </div>
 
       <div className="mt-4 space-y-2 text-[12px]">
-        <Row label="Prize pool" value={new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(tournament.prize_pool)} strong />
+        <Row label="Prize pool" value={formatINR(tournament.prize_pool)} strong />
         <Row label="Slots" value={`${tournament.confirmed_count ?? 0}/${tournament.max_slots}`} />
         <Row label="Available" value={slots > 0 ? `${slots} left` : "Full"} />
         <Row label="Format" value={tournament.game_mode.toUpperCase()} />
