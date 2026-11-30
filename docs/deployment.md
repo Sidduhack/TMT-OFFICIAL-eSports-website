@@ -77,8 +77,8 @@ npx wrangler deploy
 ### 2.4 First admin
 
 Open `https://<your-domain>/setup` on the deployed site and create the Super Admin. The route is
-reachable only while the `users` table is empty; setting a `SETUP_TOKEN` secret is strongly
-recommended for the window between deploy and first login:
+reachable only while the `users` table is empty. Configure the required `SETUP_TOKEN` secret
+before opening the setup page:
 
 ```bash
 npx wrangler secret put SETUP_TOKEN
@@ -101,7 +101,7 @@ password.
 - **Rate limits:** `rate_limits` rows are pruned opportunistically; no cron trigger is required.
 - **Backups:** `wrangler d1 export <name> --remote --output=backup.sql` before schema changes.
 - **Custom domain:** add it in the Cloudflare dashboard, then verify `/setup` self-disabled, the
-  security headers in `next.config.ts` are present (`curl -I`) and a payment screenshot returns `403`
+  security headers in `next.config.ts` are present (`curl -I`) and private upload URLs return `403`
   for anonymous requests.
 - **Never** run `scripts/seed.mjs` against production; it inserts demo tournaments and accounts.
 
@@ -115,7 +115,9 @@ curl -I https://<domain>/admin       # 307 -> /login?next=/admin
 curl -s https://<domain>/leaderboard | grep -c "All-time"   # page renders from D1
 ```
 
-Then, signed in as Super Admin: create a tournament, register a throwaway player, submit a test
-payment proof, approve it in `/admin/payments`, publish a room, reveal the credentials as that
-player, publish results, and check `/leaderboard` reflects them. Every one of those steps must hit the
-database — if anything shows a hard-coded number, it is a bug, not a demo.
+Then, signed in as Super Admin: create a free tournament, register a throwaway player, approve or
+reject the request from the tournament admin page, publish a room, verify that only an approved
+participant can reveal credentials, enter and publish results, and check `/leaderboard` reflects
+them. Also verify a rejected or cancelled player can submit a fresh registration. Every step must
+hit the database — if anything shows a hard-coded number, it is a bug, not a demo. Payments are
+paused and must not be tested or enabled in this MVP.
