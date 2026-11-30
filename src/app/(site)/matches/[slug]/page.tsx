@@ -15,6 +15,7 @@ import {
 } from "@/lib/queries";
 import {
   formatDate,
+  formatINR,
   formatMatchTime,
   modeLabel,
   tournamentStatusMeta,
