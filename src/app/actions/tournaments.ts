@@ -70,31 +70,45 @@ export async function registerForTournamentAction(
   }
 
   const timestamp = nowIso();
-  const registrationId = newId();
+  const registrationId = existing?.id ?? newId();
   const status = "under_review";
 
-  // Capacity check and insert happen in one statement so two players racing for
-  // the last slot cannot both succeed.
+  // Capacity reservation and registration reuse are conditional database writes.
+  // Reusing cancelled/rejected rows respects the one-registration-per-player index.
   try {
-    const result = await execute(
-      `INSERT INTO tournament_registrations
-         (id, tournament_id, user_id, team_id, status, slot_no, notes, created_at, updated_at)
-       SELECT ?, ?, ?, ?, ?, NULL, NULL, ?, ?
-        WHERE (
-          SELECT COUNT(*) FROM tournament_registrations
-           WHERE tournament_id = ? AND status IN ('confirmed','under_review')
-        ) < ?`,
-      registrationId,
-      tournament.id,
-      user.id,
-      teamId,
-      status,
-      timestamp,
-      timestamp,
-      tournament.id,
-      tournament.max_slots
-    );
-    if (result.changes === 0) return fail("All slots for this tournament are taken.");
+    const result = existing
+      ? await execute(
+          `UPDATE tournament_registrations
+              SET team_id = ?, status = ?, slot_no = NULL, notes = NULL, updated_at = ?
+            WHERE id = ? AND status IN ('cancelled','rejected')
+              AND (SELECT COUNT(*) FROM tournament_registrations
+                    WHERE tournament_id = ? AND status IN ('confirmed','under_review')) < ?`,
+          teamId,
+          status,
+          timestamp,
+          existing.id,
+          tournament.id,
+          tournament.max_slots
+        )
+      : await execute(
+          `INSERT INTO tournament_registrations
+             (id, tournament_id, user_id, team_id, status, slot_no, notes, created_at, updated_at)
+           SELECT ?, ?, ?, ?, ?, NULL, NULL, ?, ?
+            WHERE (
+              SELECT COUNT(*) FROM tournament_registrations
+               WHERE tournament_id = ? AND status IN ('confirmed','under_review')
+            ) < ?`,
+          registrationId,
+          tournament.id,
+          user.id,
+          teamId,
+          status,
+          timestamp,
+          timestamp,
+          tournament.id,
+          tournament.max_slots
+        );
+    if (result.changes === 0) return fail("All slots for this tournament are taken, or this registration was already changed.");
   } catch (error) {
     if (isUniqueViolation(error)) return fail("You or your team are already registered for this tournament.");
     throw error;
