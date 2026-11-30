@@ -426,7 +426,7 @@ export async function reviewRegistrationAction(formData: FormData): Promise<void
   revalidatePath(`/matches/${registration.slug}`);
   revalidatePath("/my-matches");
   revalidatePath("/dashboard");
-  redirect(`/admin/matches/${registration.tournament_id}?notice=registration-${decision}d`);
+  redirect(`/admin/matches/${registration.tournament_id}?notice=registration-${decision === "approve" ? "approved" : "rejected"}`);
 }
 
 /* ------------------------------- results --------------------------------- */
