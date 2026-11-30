@@ -55,4 +55,4 @@ jobs:
 
       - name: Remove temporary database exports
         if: always()
-        run: rm -f /tmp/tmt-official.sql /tmp/tmt-official.sql.gz
+        run: rm -f /tmp/tmt-official.sql /tmp/tmt-official.sql.gz /tmp/tmt-official.tmtenc
