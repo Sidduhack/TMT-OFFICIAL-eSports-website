@@ -44,6 +44,10 @@ export async function saveTournamentAction(
   if (!parsed.success) return fail("Please fix the highlighted fields.", parsed.errors);
   const data = parsed.data;
 
+  if (data.entryFee !== 0) {
+    return fail("Paid tournaments are disabled for the current free-match MVP. Set the entry fee to ₹0.");
+  }
+
   const deadline = new Date(data.registrationDeadline);
   if (Number.isNaN(deadline.getTime())) {
     return fail("Enter a valid registration deadline.", { registrationDeadline: "Invalid date" });
