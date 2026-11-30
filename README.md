@@ -148,10 +148,10 @@ Adding a migration: create `src/db/migrations/000N_description.sql` and apply it
 
 ## 6. Payments (paused)
 
-The current MVP conducts **free matches only**. Paid tournaments cannot be created or updated: the
-admin form fixes entry fee at ₹0 and the server rejects any non-zero entry fee. Player registration
-confirms a free slot without payment proof. The payment queue route redirects to the admin overview,
-and payment submission/review server actions are disabled.
+The current MVP conducts **free matches only**. The admin form fixes entry fee at ₹0, and the
+server rejects non-zero entry fees. Free registration confirms a slot without payment proof. The
+payment queue route redirects to the admin overview, and payment submission/review server actions
+are disabled.
 
 Payment-related code, schema tables and the modular gateway integration are retained for a future
 release. Do not collect UPI payments or advertise paid entries until that workflow is implemented,
