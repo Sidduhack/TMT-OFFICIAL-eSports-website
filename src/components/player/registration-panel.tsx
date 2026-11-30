@@ -124,7 +124,6 @@ export function RegistrationPanel({
                   {team.isLeader ? (
                     <RegisterForm
                       tournamentId={tournament.id}
-                      entryFee={tournament.entry_fee}
                       teamId={team.team.id}
                       teamName={team.team.name}
                       disabled={team.members.length < required}
@@ -148,7 +147,7 @@ export function RegistrationPanel({
                 </div>
               )
             ) : (
-              <RegisterForm tournamentId={tournament.id} entryFee={tournament.entry_fee} />
+              <RegisterForm tournamentId={tournament.id} />
             )
           ) : (
             <Alert tone="warning">
