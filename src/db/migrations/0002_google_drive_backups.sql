@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS google_drive_connections (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_drive_connections_account ON google_drive_connections(account_email);
 CREATE TABLE IF NOT EXISTS google_drive_oauth_states (
   state_hash TEXT PRIMARY KEY,
   slot TEXT NOT NULL CHECK (slot IN ('primary','secondary','archive')),
