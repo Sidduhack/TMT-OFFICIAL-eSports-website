@@ -4,7 +4,6 @@ import { AdminNav } from "@/components/admin/admin-nav";
 import { Logo } from "@/components/site/logo";
 import { getSessionUser } from "@/lib/auth";
 import { can, canAccessAdmin, roleLabel } from "@/lib/rbac";
-import { getPendingPaymentCount } from "@/lib/admin-queries";
 import { initials } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -16,14 +15,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) redirect("/login?next=/admin");
   if (!canAccessAdmin(user.role)) redirect("/dashboard?denied=1");
 
-  const pendingPayments = can(user.role, "manage_payments") ? await getPendingPaymentCount() : 0;
-
   const items = [
     { href: "/admin", label: "Overview" },
     { href: "/admin/matches", label: "Tournaments", show: can(user.role, "manage_tournaments") },
     { href: "/admin/players", label: "Players", show: can(user.role, "manage_players") },
     { href: "/admin/teams", label: "Teams", show: can(user.role, "manage_players") },
-    { href: "/admin/payments", label: "Payments", show: can(user.role, "manage_payments"), badge: pendingPayments },
     { href: "/admin/results", label: "Results", show: can(user.role, "manage_results") },
     { href: "/admin/banners", label: "Content", show: can(user.role, "manage_content") },
     { href: "/admin/settings", label: "Settings", show: can(user.role, "manage_settings") },
