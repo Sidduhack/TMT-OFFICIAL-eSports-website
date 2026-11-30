@@ -892,9 +892,6 @@ export async function saveSettingsAction(_prev: ActionState, formData: FormData)
   if (!user) return error;
 
   const entries: Array<[string, string]> = [
-    ["payments.upi_id", String(formData.get("upiId") ?? "").trim()],
-    ["payments.upi_name", String(formData.get("upiName") ?? "").trim()],
-    ["payments.note", String(formData.get("paymentNote") ?? "").trim().slice(0, 600)],
     ["site.support_email", String(formData.get("supportEmail") ?? "").trim()],
     ["site.discord_url", String(formData.get("discordUrl") ?? "").trim()],
     ["site.instagram_url", String(formData.get("instagramUrl") ?? "").trim()],
