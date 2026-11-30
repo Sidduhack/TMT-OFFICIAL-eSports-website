@@ -28,6 +28,18 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Test backup encryption and restore round-trip
+        env:
+          BACKUP_ARCHIVE_ENCRYPTION_KEY: ${{ secrets.BACKUP_ARCHIVE_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          key="$(openssl rand -hex 32)"
+          printf 'TMT OFFICIAL backup round-trip test\\n' > /tmp/tmt-backup-test.sql
+          gzip -n -c /tmp/tmt-backup-test.sql > /tmp/tmt-backup-test.sql.gz
+          BACKUP_ARCHIVE_ENCRYPTION_KEY="$key" node scripts/encrypt-backup.mjs /tmp/tmt-backup-test.sql.gz /tmp/tmt-backup-test.tmtenc
+          BACKUP_ARCHIVE_ENCRYPTION_KEY="$key" node scripts/decrypt-backup.mjs /tmp/tmt-backup-test.tmtenc /tmp/tmt-backup-restored.sql
+          cmp /tmp/tmt-backup-test.sql /tmp/tmt-backup-restored.sql
+          rm -f /tmp/tmt-backup-test.sql /tmp/tmt-backup-test.sql.gz /tmp/tmt-backup-test.tmtenc /tmp/tmt-backup-restored.sql
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Apply local D1 schema
@@ -38,7 +50,11 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
-      - name: Cloudflare OpenNext Worker build
+      - name: Cloudflare OpenNext Worker build (development config)
         run: npm run cf:build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      - name: Cloudflare OpenNext Worker build (production config)
+        run: npm run cf:build:prod
         env:
           NEXT_TELEMETRY_DISABLED: 1
