@@ -26,7 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/audit-logs", label: "Audit logs", show: can(user.role, "view_audit") },
   ]
     .filter((item) => item.show !== false)
-    .map(({ href, label, badge }) => ({ href, label, badge }));
+    .map((item) => ({ href: item.href, label: item.label, badge: "badge" in item ? item.badge : undefined }));
 
   return (
     <div className="min-h-dvh bg-ink-950">
