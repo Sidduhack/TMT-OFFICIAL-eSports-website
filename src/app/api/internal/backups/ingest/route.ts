@@ -23,18 +23,30 @@ export async function POST(request: Request) {
   if (!constantTimeEqual(auth, `Bearer ${env.BACKUP_INGEST_TOKEN}`)) {
     return Response.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
+
   const length = Number(request.headers.get("content-length") ?? 0);
   if (length > MAX_ENCRYPTED_BYTES) {
-    return Response.json({ ok: false, error: "Compressed backup exceeds the 40 MB request limit." }, { status: 413 });
+    return Response.json({ ok: false, error: "Encrypted backup exceeds the 40 MiB request limit." }, { status: 413 });
   }
-  if (!request.headers.get("content-type")?.includes("application/gzip")) {
-    return Response.json({ ok: false, error: "Expected an application/gzip backup." }, { status: 415 });
+  if (!request.headers.get("content-type")?.includes("application/octet-stream")) {
+    return Response.json({ ok: false, error: "Expected an encrypted backup archive." }, { status: 415 });
   }
 
-  const compressed = new Uint8Array(await request.arrayBuffer());
-  if (compressed.byteLength < 3 || compressed.byteLength > MAX_COMPRESSED_BYTES || compressed[0] !== 0x1f || compressed[1] !== 0x8b) {
-    return Response.json({ ok: false, error: "Invalid or oversized gzip archive." }, { status: 400 });
+  const encrypted = new Uint8Array(await request.arrayBuffer());
+  const magic = new TextEncoder().encode("TMTBKUP1");
+  if (
+    encrypted.byteLength < 36 ||
+    encrypted.byteLength > MAX_ENCRYPTED_BYTES ||
+    magic.some((byte, index) => encrypted[index] !== byte)
+  ) {
+    return Response.json({ ok: false, error: "Invalid or oversized encrypted backup." }, { status: 400 });
   }
+
+  const compressedSize = Number(request.headers.get("x-backup-compressed-size") ?? 0);
+  if (!Number.isSafeInteger(compressedSize) || compressedSize < 1 || compressedSize > MAX_ENCRYPTED_BYTES) {
+    return Response.json({ ok: false, error: "Invalid compressed backup size." }, { status: 400 });
+  }
+
   const connections = await env.DB.prepare(
     "SELECT slot FROM google_drive_connections WHERE status = 'connected'"
   ).all<{ slot: string }>();
@@ -44,7 +56,8 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Connect all three Google Drive destinations first.", missing }, { status: 409 });
   }
 
-  const rawName = request.headers.get("x-backup-filename") ?? `tmt-official-${new Date().toISOString().replace(/[:.]/g, "-")}.sql.gz`;
+  const rawName = request.headers.get("x-backup-filename") ??
+    `tmt-official-${new Date().toISOString().replace(/[:.]/g, "-")}.sql.gz`;
   const safeName = rawName.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
   const filename = safeName.endsWith(".tmtenc") ? safeName : `${safeName}.tmtenc`;
   const runId = newId();
@@ -55,19 +68,22 @@ export async function POST(request: Request) {
   );
 
   try {
-    const encrypted = await encryptBackup(compressed, env.BACKUP_ENCRYPTION_KEY);
     const digest = await sha256Hex(encrypted);
-    const results: Record<string, unknown> = {};
-    let successes = 0;
-    for (const slot of SLOTS) {
+    const uploads = await Promise.all(SLOTS.map(async (slot) => {
       try {
         const result = await uploadBackupToDrive({ env, slot, encrypted, filename, sha256: digest });
-        results[slot] = { status: "verified", ...result };
-        successes += 1;
+        return [slot, { status: "verified", ...result }] as const;
       } catch (error) {
         const message = error instanceof Error ? error.message.slice(0, 300) : "Unknown upload error";
-        results[slot] = { status: "failed", error: message };
+        return [slot, { status: "failed", error: message }] as const;
       }
+    }));
+
+    const results: Record<string, unknown> = {};
+    let successes = 0;
+    for (const [slot, result] of uploads) {
+      results[slot] = result;
+      if (result.status === "verified") successes += 1;
     }
     const status = successes === SLOTS.length ? "success" : successes > 0 ? "partial" : "failed";
     const error = status === "success" ? null : `${successes}/${SLOTS.length} destinations verified.`;
@@ -75,10 +91,10 @@ export async function POST(request: Request) {
       "UPDATE backup_runs SET status = ?, encrypted_size = ?, sha256 = ?, destination_results = ?, error = ?, completed_at = ? WHERE id = ?",
       status, encrypted.byteLength, digest, JSON.stringify(results), error, new Date().toISOString(), runId
     );
-    return Response.json({ ok: status === "success", runId, status, filename, sha256: digest, destinations: results }, {
-      status: status === "success" ? 200 : 502,
-      headers: { "Cache-Control": "no-store" },
-    });
+    return Response.json(
+      { ok: status === "success", runId, status, filename, sha256: digest, destinations: results },
+      { status: status === "success" ? 200 : 502, headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 500) : "Backup failed";
     await execute(
