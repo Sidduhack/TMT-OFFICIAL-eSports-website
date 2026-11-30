@@ -6,7 +6,6 @@ import { Countdown } from "@/components/site/countdown";
 import { RegistrationPanel } from "@/components/player/registration-panel";
 import { getSessionUser } from "@/lib/auth";
 import {
-  getLatestPayment,
   getMyRegistration,
   getPublishedResults,
   getRoom,
@@ -14,7 +13,6 @@ import {
   getTournament,
   getTournamentParticipants,
 } from "@/lib/queries";
-import { getSettings } from "@/lib/settings";
 import {
   formatDate,
   formatINR,
@@ -41,14 +39,12 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ sl
   if (!tournament || tournament.archived_at) notFound();
 
   const user = await getSessionUser();
-  const [registration, participants, room, results, settings] = await Promise.all([
+  const [registration, participants, room, results] = await Promise.all([
     user ? getMyRegistration(tournament.id, user.id) : Promise.resolve(null),
     getTournamentParticipants(tournament.id),
     getRoom(tournament.id),
     getPublishedResults(tournament.id),
-    getSettings(),
   ]);
-  const payment = registration ? await getLatestPayment(registration.id) : null;
   const team = user && tournament.game_mode !== "solo" ? await getTeamContext(tournament.id, user.id) : null;
 
   const confirmed = participants.filter((p) => p.status === "confirmed");
@@ -91,7 +87,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ sl
 
           <div className="mt-8 grid max-w-3xl grid-cols-2 gap-4 sm:grid-cols-4">
             <Meta label="Prize pool" value={formatINR(tournament.prize_pool)} accent />
-            <Meta label="Entry fee" value={tournament.entry_fee === 0 ? "Free" : formatINR(tournament.entry_fee)} />
+            <Meta label="Entry fee" value="Free" />
             <Meta label="Match date" value={formatDate(tournament.match_date)} />
             <Meta label="Lobby time" value={formatMatchTime(tournament.match_time)} />
           </div>
@@ -206,10 +202,8 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ sl
             tournament={tournament}
             user={user}
             registration={registration}
-            payment={payment}
             team={team}
             roomPublished={roomPublished}
-            settings={settings}
           />
 
           {tournament.status !== "completed" ? (
