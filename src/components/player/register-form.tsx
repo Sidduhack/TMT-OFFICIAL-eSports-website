@@ -10,14 +10,12 @@ import { initialActionState } from "@/lib/action-state";
 
 export function RegisterForm({
   tournamentId,
-  entryFee,
   teamId,
   teamName,
   disabled,
   label,
 }: {
   tournamentId: string;
-  entryFee: number;
   teamId?: string | null;
   teamName?: string | null;
   disabled?: boolean;
