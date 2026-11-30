@@ -90,8 +90,8 @@ in `wrangler.dev.jsonc`, so the same code talks to a local SQLite D1 database an
 No database server, ORM or Docker is required.
 
 Create your first Super Admin at **http://localhost:3000/setup**. The wizard is only rendered while
-the `users` table is empty; once an account exists it returns 404. Set `SETUP_TOKEN` in the
-environment to require a shared secret in the form as well (recommended on any public host).
+the `users` table is empty; once an account exists it returns 404. Configure the required
+`SETUP_TOKEN` server-side before setup; the action refuses bootstrap when it is missing or incorrect.
 
 ### Demo data
 `scripts/seed.mjs` is re-runnable: it deletes rows whose ids start with `seed-` and re-inserts
@@ -103,8 +103,8 @@ from `SEED_PASSWORD` (no password is hard-coded). **Never run the seed against p
 
 ## 4. Environment variables
 
-All are optional; the platform degrades gracefully without them. In production set them as
-secrets in the hosting environment — never commit them.
+Most are optional and the platform degrades gracefully without them. `SETUP_TOKEN` is required
+for first-admin bootstrap. In production set secrets in the hosting environment — never commit them.
 
 | Variable | Purpose |
 | --- | --- |
@@ -149,9 +149,11 @@ Adding a migration: create `src/db/migrations/000N_description.sql` and apply it
 ## 6. Payments (paused)
 
 The current MVP conducts **free matches only**. The admin form fixes entry fee at ₹0, and the
-server rejects non-zero entry fees. Free registration confirms a slot without payment proof. The
-payment queue route redirects to the admin overview, and payment submission/review server actions
-are disabled.
+server rejects non-zero entry fees. A free registration reserves capacity in `under_review` until
+an admin or tournament manager approves it. Approval assigns a slot and changes the status to
+`confirmed`; rejection is recorded. Only confirmed participants can access match-room credentials.
+The payment queue route redirects to the admin overview, and payment submission/review server
+actions are disabled.
 
 Payment-related code, schema tables and the modular gateway integration are retained for a future
 release. Do not collect UPI payments or advertise paid entries until that workflow is implemented,
