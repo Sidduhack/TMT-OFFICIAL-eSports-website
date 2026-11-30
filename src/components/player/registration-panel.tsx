@@ -9,7 +9,6 @@ import type { TeamContext, TournamentWithCounts } from "@/lib/queries";
 import {
   availableSlots,
   formatDateTime,
-  formatINR,
   isRegistrationOpen,
   registrationStatusMeta,
   teamSizeFor,
@@ -38,7 +37,7 @@ export function RegistrationPanel({
       <div className="flex items-center justify-between">
         <p className="eyebrow">Entry</p>
         <p className="font-display text-xl font-semibold text-white">
-          {tournament.entry_fee === 0 ? "Free" : formatINR(tournament.entry_fee)}
+          "Free"
         </p>
       </div>
 
