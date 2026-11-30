@@ -7,7 +7,7 @@ import { archiveTournamentAction, deleteTournamentAction } from "@/app/actions/a
 import { requireRole } from "@/lib/auth";
 import { rolesWith } from "@/lib/rbac";
 import { listAdminTournaments } from "@/lib/admin-queries";
-import { formatDate, formatINR, formatMatchTime, modeLabel, tournamentStatusMeta } from "@/lib/format";
+import { formatDate, formatMatchTime, modeLabel, tournamentStatusMeta } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tournaments admin" };
@@ -84,7 +84,7 @@ export default async function AdminMatchesPage() {
                       ) : null}
                     </td>
                     <td className="px-4 py-3 text-right text-[12px] text-steel-300">
-                      {tournament.entry_fee === 0 ? "Free" : formatINR(tournament.entry_fee)}
+                      "Free"
                       <p className="text-[10px] text-ember-300">{formatINR(tournament.prize_pool)}</p>
                     </td>
                     <td className="px-4 py-3">
@@ -104,7 +104,7 @@ export default async function AdminMatchesPage() {
                           <ConfirmSubmit
                             label="Archive"
                             title="Archive this tournament?"
-                            description="Archived tournaments disappear from the public site but keep their registrations, results and payments."
+                            description="Archived tournaments disappear from the public site but keep their registrations and results."
                             confirmLabel="Archive"
                             action={archiveTournamentAction}
                             hiddenFields={{ tournamentId: tournament.id }}
