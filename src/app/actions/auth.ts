@@ -250,16 +250,25 @@ export async function resetPasswordAction(_prev: ActionState, formData: FormData
     return fail("This reset link is invalid or has expired. Request a new one.");
   }
 
+  // Claim the token once before changing credentials. This prevents two
+  // concurrent requests from reusing the same still-unconsumed reset link.
+  const claimed = await execute(
+    "UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at >= ?",
+    nowIso(),
+    row.id,
+    Math.floor(Date.now() / 1000)
+  );
+  if (claimed.changes === 0) {
+    return fail("This reset link is invalid or has already been used. Request a new one.");
+  }
+
   const passwordHash = await hashPassword(parsed.data.password);
   await batch([
     {
       sql: "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
       params: [passwordHash, nowIso(), row.user_id],
     },
-    {
-      sql: "UPDATE password_reset_tokens SET used_at = ? WHERE id = ?",
-      params: [nowIso(), row.id],
-    },
+    { sql: "DELETE FROM password_reset_tokens WHERE user_id = ?", params: [row.user_id] },
     { sql: "DELETE FROM sessions WHERE user_id = ?", params: [row.user_id] },
   ]);
 
