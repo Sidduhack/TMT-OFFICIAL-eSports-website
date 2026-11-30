@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, ButtonLink } from "@/components/ui";
 import { RoomForm, TournamentForm } from "@/components/admin/forms";
+import { reviewRegistrationAction } from "@/app/actions/admin";
 import { requireRole } from "@/lib/auth";
 import { rolesWith } from "@/lib/rbac";
 import { getRoom, getTournamentById, getTournamentParticipants, getAllResultsForTournament } from "@/lib/queries";
@@ -72,6 +73,46 @@ export default async function AdminMatchEditPage({ params }: { params: Promise<{
               <RoomForm tournamentId={tournament.id} room={room} />
             </div>
           </section>
+
+          {participants.some((participant) => participant.status === "under_review") ? (
+            <section className="panel p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-base font-semibold text-white">Registration approvals</h2>
+                <Badge tone="warning">
+                  {participants.filter((participant) => participant.status === "under_review").length} awaiting review
+                </Badge>
+              </div>
+              <ul className="mt-3 space-y-2">
+                {participants.filter((participant) => participant.status === "under_review").map((participant) => (
+                  <li key={participant.registration_id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] px-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[12px] font-medium text-white">
+                        {participant.team_name ?? participant.free_fire_name ?? participant.full_name}
+                      </p>
+                      <p className="truncate text-[10px] text-steel-500">{participant.email}</p>
+                      <p className="text-[10px] text-steel-600">
+                        {participant.team_name ? `Team roster · ${participant.member_count} players` : "Solo registration"}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <form action={reviewRegistrationAction}>
+                        <input type="hidden" name="registrationId" value={participant.registration_id} />
+                        <button name="decision" value="approve" className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25">
+                          Approve
+                        </button>
+                      </form>
+                      <form action={reviewRegistrationAction}>
+                        <input type="hidden" name="registrationId" value={participant.registration_id} />
+                        <button name="decision" value="reject" className="rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/25">
+                          Reject
+                        </button>
+                      </form>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <section className="panel p-5">
             <h2 className="font-display text-base font-semibold text-white">Roster snapshot</h2>
