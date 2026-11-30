@@ -153,10 +153,10 @@ export async function uploadBackupToDrive(input: {
     headers: { "Content-Type": "application/octet-stream" },
     body: input.encrypted,
   });
-  const result = (await uploaded.json()) as { id?: string; size?: string; name?: string };
+  const result = (await uploaded.json()) as { id?: string; size?: string; name?: string; appProperties?: Record<string, string> };
   if (!uploaded.ok || !result.id) throw new Error(`Google Drive upload failed: ${uploaded.status}`);
   const actualSize = Number(result.size ?? 0);
-  if (actualSize !== input.encrypted.byteLength) {
+  if (actualSize !== input.encrypted.byteLength || result.appProperties?.sha256 !== input.sha256) {
     throw new Error(`Drive verification failed for ${input.slot}: size mismatch.`);
   }
 
