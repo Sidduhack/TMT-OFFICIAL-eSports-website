@@ -1,8 +1,8 @@
 # TMT OFFICIAL — Free Fire Tournament Platform
 
 Production-oriented tournament platform for **Garena Free Fire (India)**: player accounts, team
-registration, manual UPI payment verification, match rooms with gated credentials, published
-results, leaderboards, and an operations dashboard for the tournament crew.
+registration for free matches, match rooms with gated credentials, published results, leaderboards,
+and an operations dashboard for the tournament crew.
 
 Everything on this site is driven by a real Cloudflare D1 database and a real R2 bucket binding —
 no mocked tournaments, no fake payment confirmations, no placeholder admin credentials.
@@ -11,7 +11,7 @@ no mocked tournaments, no fake payment confirmations, no placeholder admin crede
 - **Styling:** Tailwind CSS 3 with a custom cinematic dark/red esports design system
 - **Animation:** Framer Motion, GSAP, and a react-three-fiber hero scene
 - **Data:** Cloudflare D1 (SQLite) through `@opennextjs/cloudflare` bindings
-- **Files:** Cloudflare R2 (`FILES`) for payment screenshots, banners, avatars and team logos
+- **Files:** Cloudflare R2 (`FILES`) for banners, avatars and team logos
 - **Auth:** first-party email/password with PBKDF2-SHA256 and DB-backed sessions
 
 ---
@@ -23,7 +23,7 @@ no mocked tournaments, no fake payment confirmations, no placeholder admin crede
 | --- | --- |
 | `/` | Cinematic hero, live/upcoming tournaments, prize pool stats, leaderboard preview, sponsors, YouTube, community CTA |
 | `/matches` | All tournaments with status/format filters and search |
-| `/matches/[slug]` | Briefing, prize breakdown, rules, registered roster, countdown, registration and payment panel |
+| `/matches/[slug]` | Briefing, prize breakdown, rules, registered roster, countdown and free registration |
 | `/leaderboard` | DB-backed standings for daily / weekly / monthly / all-time windows |
 | `/about` | Brand story, format explainers, fair-play and support sections |
 | `/contact` | Contact form persisted to the database, visible in the admin inbox |
@@ -43,14 +43,14 @@ no mocked tournaments, no fake payment confirmations, no placeholder admin crede
 ### Admin area (role required)
 | Route | Purpose |
 | --- | --- |
-| `/admin` | Operations overview: revenue, registrations, live lobbies, pending payments |
+| `/admin` | Operations overview: players, teams, registrations and completed matches |
 | `/admin/matches` | Create/edit tournaments, publish results, publish match rooms |
 | `/admin/players` | Player directory, account status, role assignment |
 | `/admin/teams` | Squad directory with rosters and disqualification controls |
-| `/admin/payments` | Manual UPI verification queue: approve, reject, refund |
+| `/admin/payments` | Disabled during the free-only MVP; reserved for a future release |
 | `/admin/results` | Kill/placement entry and result publication |
 | `/admin/banners`, `/admin/content` | Homepage banners, YouTube videos, sponsors |
-| `/admin/settings` | UPI handle, support contacts, platform copy, announcement |
+| `/admin/settings` | Support contacts, platform copy, registration controls and announcement |
 | `/admin/audit-logs` | Immutable trail of privileged actions |
 
 ---
@@ -62,7 +62,7 @@ no mocked tournaments, no fake payment confirmations, no placeholder admin crede
 | `super_admin` | Everything, including assigning roles and platform settings |
 | `admin` | Users, teams, tournaments, results, banners/content |
 | `tournament_manager` | Tournaments, rooms, results |
-| `payment_manager` | Payment verification queue only |
+| `payment_manager` | Reserved for a future payment release; no active payment workflow |
 | `player` | Own profile, team, registrations and room access |
 
 Authorisation is enforced **server-side** in every page, layout and server action through
@@ -95,8 +95,8 @@ environment to require a shared secret in the form as well (recommended on any p
 
 ### Demo data
 `scripts/seed.mjs` is re-runnable: it deletes rows whose ids start with `seed-` and re-inserts
-tournaments (open solo, paid duo, squad showdown, a completed event with published results and a
-published room), players, a squad, an under-review payment and leaderboard history. Passwords come
+tournaments (open solo, free duo, squad showdown, a completed event with published results and a
+published room), players, a squad and leaderboard history. Passwords come
 from `SEED_PASSWORD` (no password is hard-coded). **Never run the seed against production.**
 
 ---
@@ -111,7 +111,7 @@ secrets in the hosting environment — never commit them.
 | `SETUP_TOKEN` | Extra gate for `/setup`. Empty = DB-emptiness check only |
 | `APP_URL` | Absolute base URL used in password-reset emails and links |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Transactional email. Without a key, reset links are logged server-side and admins can still issue them |
-| `PHONEPE_MERCHANT_ID`, `PHONEPE_SALT_KEY`, `PHONEPE_SALT_INDEX`, `PHONEPE_ENV` | Reserved for the modular PhonePe hook (`src/lib/payments/gateway.ts`). Manual UPI verification is the active workflow |
+| `PHONEPE_MERCHANT_ID`, `PHONEPE_SALT_KEY`, `PHONEPE_SALT_INDEX`, `PHONEPE_ENV` | Reserved for a future payment release; no payment collection or verification is active |
 
 Cloudflare bindings `DB` (D1) and `FILES` (R2) are injected by the platform, not env variables.
 
@@ -146,21 +146,16 @@ Adding a migration: create `src/db/migrations/000N_description.sql` and apply it
 
 ---
 
-## 6. Payments
+## 6. Payments (paused)
 
-Manual UPI verification only — no gateway is simulated anywhere:
+The current MVP conducts **free matches only**. Paid tournaments cannot be created or updated: the
+admin form fixes entry fee at ₹0 and the server rejects any non-zero entry fee. Player registration
+confirms a free slot without payment proof. The payment queue route redirects to the admin overview,
+and payment submission/review server actions are disabled.
 
-1. A player registers for a paid tournament; a `pending_payment` registration and an
-   `under_review` payment row are created.
-2. The player pays the exact amount to the configured UPI handle and uploads a screenshot plus the
-   UPI reference. Uploads are validated by extension, MIME type and **magic bytes**, capped at 4 MB,
-   and stored privately in R2.
-3. Payment managers open `/admin/payments`, view the proof through an authenticated route
-   (`/api/files/...` checks the session and role on every request), then approve, reject or refund.
-4. Approval assigns the next free slot, marks the registration `confirmed`, notifies the player and
-   writes an audit entry. Rejection/refund frees the slot and keeps the history.
-
-A payment screenshot is never publicly reachable: anonymous and non-staff requests receive `403`.
+Payment-related code, schema tables and the modular gateway integration are retained for a future
+release. Do not collect UPI payments or advertise paid entries until that workflow is implemented,
+security-reviewed, tested and explicitly enabled.
 
 ---
 
@@ -210,15 +205,15 @@ Manual flows covered against a live instance:
 1. Register → login → logout, and logged-in redirects from `/login` and `/register`
 2. `/setup` bootstrap then self-disable
 3. Free registration → `confirmed` with a slot; duplicate registration refused
-4. Paid registration → `/admin/payments` approval → `confirmed` with a slot and notification
-5. Rejected payment → slot freed, registration back to `pending_payment`
+4. Paid tournament creation is rejected by the server while the free-only MVP is active
+5. Payment submission and review actions return a disabled response
 6. Squad creation, invitations, roster limits
 7. Published room → confirmed participant reveals credentials; non-participant stays locked; audit
    entry written
 8. Published results → leaderboard windows (daily empty, weekly/all-time populated)
 9. Player blocked from `/admin`; wrong role blocked from privileged actions
 10. Anonymous access to `/dashboard`, `/admin`, `/room/*` redirected to `/login?next=…`
-11. Payment screenshot: `403` anonymous, `200` for payment staff
+11. Payment queue and payment server actions remain disabled during the free-only MVP
 12. Mobile 360 px and desktop 1440 px layouts without horizontal overflow
 
 ---
