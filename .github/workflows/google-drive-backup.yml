@@ -1,0 +1,58 @@
+name: Weekly Google Drive backups
+
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tmt-google-drive-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export D1 and replicate to three Google Drives
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4.148.0
+
+      - name: Export production D1 database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          wrangler d1 export tmt-official-prod --remote --output=/tmp/tmt-official.sql --config=wrangler.jsonc --skip-confirmation
+
+      - name: Compress and upload encrypted backup to the application
+        env:
+          BACKUP_INGEST_URL: ${{ secrets.BACKUP_INGEST_URL }}
+          BACKUP_INGEST_TOKEN: ${{ secrets.BACKUP_INGEST_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_INGEST_URL"
+          test -n "$BACKUP_INGEST_TOKEN"
+          gzip -9 -c /tmp/tmt-official.sql > /tmp/tmt-official.sql.gz
+          filename="tmt-official-$(date -u +%Y-%m-%dT%H-%M-%SZ).sql.gz"
+          curl --fail-with-body --silent --show-error \
+            -X POST "$BACKUP_INGEST_URL" \
+            -H "Authorization: Bearer $BACKUP_INGEST_TOKEN" \
+            -H "Content-Type: application/gzip" \
+            -H "X-Backup-Filename: $filename" \
+            --data-binary @/tmp/tmt-official.sql.gz
+
+      - name: Remove temporary database exports
+        if: always()
+        run: rm -f /tmp/tmt-official.sql /tmp/tmt-official.sql.gz
