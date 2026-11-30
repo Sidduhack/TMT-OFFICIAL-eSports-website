@@ -31,13 +31,14 @@ openssl rand -hex 32
 openssl rand -hex 48
 ```
 
-Use the first value for `GOOGLE_TOKEN_ENCRYPTION_KEY` and the second for `BACKUP_INGEST_TOKEN`. Generate a separate 32-byte `BACKUP_ARCHIVE_ENCRYPTION_KEY` and store it only as a GitHub Actions secret. Configure them with Wrangler secrets for the production Worker. Do not use either key as a public environment variable.
+Use the first value for `GOOGLE_TOKEN_ENCRYPTION_KEY` and the second for `BACKUP_INGEST_TOKEN`. Generate a separate 32-byte `BACKUP_ARCHIVE_ENCRYPTION_KEY` and store it only as a GitHub Actions secret. Configure Worker values with Wrangler secrets. Do not use either key as a public environment variable.
 
 ### GitHub Actions secrets
 
-- `CLOUDFLARE_API_TOKEN` — scoped to the production account and D1 database export/read operations required by Wrangler
+- `CLOUDFLARE_API_TOKEN` — scoped to the production account and D1 database export permissions required by Wrangler
 - `BACKUP_INGEST_URL` — full URL to `/api/internal/backups/ingest`
-- `BACKUP_INGEST_TOKEN` — same value as the Worker secret\n- `BACKUP_ARCHIVE_ENCRYPTION_KEY` — 32-byte archive encryption key (same value used by the restore script)
+- `BACKUP_INGEST_TOKEN` — same value as the Worker secret
+- `BACKUP_ARCHIVE_ENCRYPTION_KEY` — 32-byte archive encryption key (same value used by the restore script)
 
 The workflow runs Sundays at 03:00 UTC and can also be started manually from GitHub Actions. GitHub scheduled workflows run only from the repository's default branch; merge this workflow to the default branch only after review and approval.
 
@@ -49,16 +50,19 @@ The workflow runs Sundays at 03:00 UTC and can also be started manually from Git
 4. Configure the OAuth client ID and secret as Worker secrets.
 5. Open `/admin/storage` as an Admin or Super Admin.
 6. Connect each account to its fixed slot (primary, secondary, archive).
-7. The token-encryption key and archive-encryption key are different secrets. Keep offline recovery copies of both; losing the archive key makes existing encrypted backups unrecoverable. The app requests offline access and the `drive.file` scope. It creates a dedicated `TMT OFFICIAL Backups` folder in each account.
+7. The app requests offline access and the `drive.file` scope. It creates a dedicated `TMT OFFICIAL Backups` folder in each account.
+8. Each slot must use a different Google account. The callback rejects an account already assigned to another slot.
 
 OAuth refresh tokens are encrypted in D1 using AES-256-GCM. They are never returned to the browser.
+
+The token-encryption key and archive-encryption key are different secrets. Keep offline recovery copies of both. Losing the archive key makes existing encrypted backups unrecoverable; losing the token key requires reconnecting all Drive accounts.
 
 ## Database migration
 
 For local development:
 
 ```bash
-npx wrangler d1 execute DB --local --file=./src/db/migrations/0002_google_drive_backups.sql --config=./wrangler.dev.jsonc
+npm run db:local
 ```
 
 For production, do not run the migration until separately approved. After approval and a verified pre-migration backup:
@@ -75,13 +79,13 @@ Download a `.tmtenc` file from any connected Drive. On a trusted machine, set `B
 node scripts/decrypt-backup.mjs downloaded-backup.tmtenc restored.sql
 ```
 
-Inspect the SQL file and restore to a separate test D1 database first. A production restore overwrites live data and requires a separate explicit approval. Never run a restore against production as part of routine testing.
+Inspect the SQL file and restore to a separate test D1 database first. A production restore overwrites live data and requires separate explicit approval. Never run a restore against production as part of routine testing.
 
 ## Limits and operational notes
 
 - The ingestion endpoint accepts encrypted archives up to 40 MiB. Increase this only after reviewing Cloudflare request limits and memory usage.
 - D1 export can temporarily make the database unavailable while an export is in progress; schedule backups during low traffic.
-- Every configured Drive destination must upload successfully for the run to be marked successful. Partial uploads are recorded as partial/failed and must be repaired.
-- Upload size is verified and the encrypted archive SHA-256 is recorded in D1.
+- All three Drive destinations must upload successfully for a run to be marked successful. Partial uploads are recorded and must be repaired.
+- Uploaded size and the encrypted archive SHA-256 are verified and recorded in D1.
 - Drive account quotas are independent and must be monitored. No unlimited-storage assumption is made.
 - The workflow is not active until the database migration, OAuth secrets, all three Drive connections, and GitHub Actions secrets are configured.
