@@ -7,10 +7,8 @@ import { requireUser } from "@/lib/auth";
 import { getMyRegistrations } from "@/lib/queries";
 import {
   formatDate,
-  formatINR,
   formatMatchTime,
   modeLabel,
-  paymentStatusMeta,
   registrationStatusMeta,
   relativeTime,
   tournamentStatusMeta,
@@ -35,7 +33,7 @@ export default async function MyMatchesPage() {
           <p className="eyebrow">Your record</p>
           <h1 className="mt-3 font-display text-3xl font-bold text-white sm:text-4xl">My matches</h1>
           <p className="mt-2 text-sm text-steel-400">
-            Every registration, payment state and match room in one place.
+            Your registrations, confirmed slots and match rooms in one place.
           </p>
         </div>
         <ButtonLink href="/matches" size="sm">
@@ -77,11 +75,6 @@ export default async function MyMatchesPage() {
                           <Badge tone={tournamentStatusMeta[registration.tournament_status].tone}>
                             {tournamentStatusMeta[registration.tournament_status].label}
                           </Badge>
-                          {registration.payment_status ? (
-                            <Badge tone={paymentStatusMeta[registration.payment_status].tone}>
-                              Payment: {paymentStatusMeta[registration.payment_status].label}
-                            </Badge>
-                          ) : null}
                         </div>
                         <Link
                           href={`/matches/${registration.slug}`}
@@ -97,16 +90,11 @@ export default async function MyMatchesPage() {
                         <p className="mt-1 text-[11px] text-steel-500">
                           Registered {relativeTime(registration.created_at)}
                           {registration.slot_no ? ` · Slot #${registration.slot_no}` : ""}
-                          {registration.entry_fee > 0 ? ` · ${formatINR(registration.entry_fee)} entry` : " · Free entry"}
+                           · Free entry
                         </p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        {["pending_payment", "rejected"].includes(registration.status) && registration.entry_fee > 0 ? (
-                          <ButtonLink href={`/matches/${registration.slug}`} size="sm">
-                            Submit payment
-                          </ButtonLink>
-                        ) : null}
                         {registration.status === "confirmed" && registration.room_ready > 0 ? (
                           <ButtonLink href={`/room/${registration.tournament_id}`} size="sm" variant="secondary">
                             Match room
@@ -120,7 +108,7 @@ export default async function MyMatchesPage() {
                           <ConfirmSubmit
                             label="Cancel"
                             title="Cancel this registration?"
-                            description="Your slot is released immediately. Approved payments are marked for manual refund."
+                            description="Your free tournament slot is released immediately."
                             confirmLabel="Yes, cancel"
                             action={cancelRegistrationAction}
                             hiddenFields={{ registrationId: registration.id }}
