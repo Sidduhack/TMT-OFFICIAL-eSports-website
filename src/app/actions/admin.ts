@@ -366,11 +366,13 @@ export async function reviewRegistrationAction(formData: FormData): Promise<void
     title: string;
     slug: string;
     max_slots: number;
+    tournament_status: string;
+    archived_at: string | null;
     full_name: string;
     email: string;
   }>(
     `SELECT r.id, r.tournament_id, r.user_id, r.team_id, r.status,
-            t.title, t.slug, t.max_slots, u.full_name, u.email
+            t.title, t.slug, t.max_slots, t.status AS tournament_status, t.archived_at, u.full_name, u.email
        FROM tournament_registrations r
        JOIN tournaments t ON t.id = r.tournament_id
        JOIN users u ON u.id = r.user_id
@@ -380,6 +382,12 @@ export async function reviewRegistrationAction(formData: FormData): Promise<void
   if (!registration) redirect("/admin/matches?error=registration-not-found");
   if (registration.status !== "under_review") {
     redirect(`/admin/matches/${registration.tournament_id}?error=registration-already-reviewed`);
+  }
+  if (
+    decision === "approve" &&
+    (registration.archived_at || ["draft", "live", "completed", "cancelled"].includes(registration.tournament_status))
+  ) {
+    redirect(`/admin/matches/${registration.tournament_id}?error=tournament-not-approvable`);
   }
 
   const timestamp = nowIso();
