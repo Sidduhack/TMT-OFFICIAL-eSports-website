@@ -24,28 +24,75 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return buffer;
 }
 
-export async function encryptSecret(value: string, rawKey: string): Promise<{ ciphertext: string; iv: string }> {
-  const key = await crypto.subtle.importKey("raw", decodeKey(rawKey) as unknown as BufferSource, "AES-GCM", false, ["encrypt"]);
+export async function encryptSecret(
+  value: string,
+  rawKey: string
+): Promise<{ ciphertext: string; iv: string }> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    toArrayBuffer(decodeKey(rawKey)),
+    "AES-GCM",
+    false,
+    ["encrypt"]
+  );
+
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(value));
-  return { ciphertext: encodeBase64(new Uint8Array(encrypted)), iv: encodeBase64(iv) };
+
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: toArrayBuffer(iv) },
+    key,
+    toArrayBuffer(new TextEncoder().encode(value))
+  );
+
+  return {
+    ciphertext: encodeBase64(new Uint8Array(encrypted)),
+    iv: encodeBase64(iv),
+  };
 }
 
-export async function decryptSecret(ciphertext: string, iv: string, rawKey: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", decodeKey(rawKey) as unknown as BufferSource, "AES-GCM", false, ["decrypt"]);
-  const plain = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: Uint8Array.from(atob(iv), (char) => char.charCodeAt(0)) as unknown as BufferSource },
-    key,
-    Uint8Array.from(atob(ciphertext), (char) => char.charCodeAt(0)) as unknown as BufferSource
+export async function decryptSecret(
+  ciphertext: string,
+  iv: string,
+  rawKey: string
+): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    toArrayBuffer(decodeKey(rawKey)),
+    "AES-GCM",
+    false,
+    ["decrypt"]
   );
+
+  const ivBytes = Uint8Array.from(
+    atob(iv),
+    (char) => char.charCodeAt(0)
+  );
+
+  const ciphertextBytes = Uint8Array.from(
+    atob(ciphertext),
+    (char) => char.charCodeAt(0)
+  );
+
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: toArrayBuffer(ivBytes) },
+    key,
+    toArrayBuffer(ciphertextBytes)
+  );
+
   return new TextDecoder().decode(plain);
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes as unknown as BufferSource);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    toArrayBuffer(bytes)
+  );
 
+  return Array.from(
+    new Uint8Array(digest),
+    (byte) => byte.toString(16).padStart(2, "0")
+  ).join("");
+}
 export async function getDriveAccessToken(refreshToken: string, env: AppEnv): Promise<string> {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
     throw new Error("Google OAuth client secrets are not configured.");
@@ -149,9 +196,9 @@ export async function uploadBackupToDrive(input: {
   if (!start.ok || !sessionUrl) throw new Error(`Google Drive upload session failed: ${start.status}`);
 
   const uploaded = await fetch(sessionUrl, {
-    method: "PUT",
-    headers: { "Content-Type": "application/octet-stream" },
-    body: input.encrypted as unknown as BodyInit,
+   method: "PUT",
+   headers: { "Content-Type": "application/octet-stream" },
+   body: toArrayBuffer(input.encrypted),
   });
   const result = (await uploaded.json()) as { id?: string; size?: string; name?: string; appProperties?: Record<string, string> };
   if (!uploaded.ok || !result.id) throw new Error(`Google Drive upload failed: ${uploaded.status}`);
