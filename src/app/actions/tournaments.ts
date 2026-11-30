@@ -292,6 +292,20 @@ export async function invitePlayerAction(_prev: ActionState, formData: FormData)
   if (!team) return fail("Team not found.");
   if (team.leader_id !== user.id) return fail("Only the team leader can invite players.");
 
+  const tournament = await getTournamentById(team.tournament_id);
+  if (!tournament || tournament.archived_at) return fail("This tournament is unavailable.");
+  if (!["registration_open", "upcoming"].includes(tournament.status)) {
+    return fail("Team invitations are closed for this tournament.");
+  }
+  if (new Date(tournament.registration_deadline).getTime() < Date.now()) {
+    return fail("The registration deadline has passed.");
+  }
+  const activeRegistration = await one<{ id: string }>(
+    "SELECT id FROM tournament_registrations WHERE team_id = ? AND status IN ('pending_payment','under_review','confirmed')",
+    team.id
+  );
+  if (activeRegistration) return fail("The roster is locked after tournament registration.");
+
   const memberCount = await one<{ count: number }>("SELECT COUNT(*) AS count FROM team_members WHERE team_id = ?", team.id);
   if ((memberCount?.count ?? 0) >= 6) return fail("A team can hold at most 6 registered members.");
 
@@ -392,11 +406,20 @@ export async function respondToInvitationAction(
     return succeed("Invitation declined.");
   }
 
-  const memberCount = await one<{ count: number }>(
-    "SELECT COUNT(*) AS count FROM team_members WHERE team_id = ?",
+  const tournament = await getTournamentById(invitation.tournament_id);
+  if (!tournament || tournament.archived_at) return fail("This tournament is unavailable.");
+  if (!["registration_open", "upcoming"].includes(tournament.status)) {
+    return fail("This tournament is no longer accepting team members.");
+  }
+  if (new Date(tournament.registration_deadline).getTime() < Date.now()) {
+    return fail("The registration deadline has passed.");
+  }
+
+  const activeRegistration = await one<{ id: string }>(
+    "SELECT id FROM tournament_registrations WHERE team_id = ? AND status IN ('pending_payment','under_review','confirmed')",
     invitation.team_id
   );
-  if ((memberCount?.count ?? 0) >= 6) return fail("That team is already full (6 members).");
+  if (activeRegistration) return fail("This team has already registered; its roster is locked.");
 
   const inAnotherTeam = await one<{ id: string }>(
     `SELECT tm.id FROM teams tm
@@ -411,17 +434,30 @@ export async function respondToInvitationAction(
   if (inAnotherTeam) return fail("You are already part of another team in this tournament.");
 
   try {
-    await batch([
-      {
-        sql: `INSERT INTO team_members (id, team_id, user_id, member_role, joined_at)
-              VALUES (?, ?, ?, 'member', ?)`,
-        params: [newId(), invitation.team_id, user.id, nowIso()],
-      },
-      {
-        sql: "UPDATE team_invitations SET status = 'accepted', responded_at = ? WHERE id = ?",
-        params: [nowIso(), invitation.id],
-      },
-    ]);
+    const joinedAt = nowIso();
+    const inserted = await execute(
+      `INSERT INTO team_members (id, team_id, user_id, member_role, joined_at)
+       SELECT ?, ?, ?, 'member', ?
+        WHERE (SELECT COUNT(*) FROM team_members WHERE team_id = ?) < 6
+          AND EXISTS (
+            SELECT 1 FROM team_invitations
+             WHERE id = ? AND invited_user_id = ? AND status = 'pending'
+          )`,
+      newId(),
+      invitation.team_id,
+      user.id,
+      joinedAt,
+      invitation.team_id,
+      invitation.id,
+      user.id
+    );
+    if (inserted.changes === 0) return fail("That invitation expired or the team is already full (6 members).");
+
+    await execute(
+      "UPDATE team_invitations SET status = 'accepted', responded_at = ? WHERE id = ? AND status = 'pending'",
+      nowIso(),
+      invitation.id
+    );
   } catch (error) {
     if (isUniqueViolation(error)) return fail("You are already a member of this team.");
     throw error;
