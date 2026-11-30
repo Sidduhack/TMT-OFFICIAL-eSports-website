@@ -82,7 +82,7 @@ export async function registerForTournamentAction(
               SET team_id = ?, status = ?, slot_no = NULL, notes = NULL, updated_at = ?
             WHERE id = ? AND status IN ('cancelled','rejected')
               AND (SELECT COUNT(*) FROM tournament_registrations
-                    WHERE tournament_id = ? AND status IN ('confirmed','under_review')) < ?`,
+                    WHERE tournament_id = ? AND status IN ('confirmed','under_review','pending_payment')) < ?`,
           teamId,
           status,
           timestamp,
