@@ -311,7 +311,7 @@ export async function getMyTeams(userId: string): Promise<MyTeamSummary[]> {
             t.id AS tournament_id, t.match_date, t.game_mode,
             t.status AS tournament_status,
             (SELECT COUNT(*) FROM team_members m2 WHERE m2.team_id = tm.id) AS member_count,
-            r.status AS registration_status,
+            CASE WHEN r.status IN ('cancelled','rejected') THEN NULL ELSE r.status END AS registration_status,
             (tm.leader_id = ?) AS is_leader
        FROM teams tm
        JOIN tournaments t ON t.id = tm.tournament_id
