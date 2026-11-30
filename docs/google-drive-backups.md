@@ -50,7 +50,7 @@ The workflow runs Sundays at 03:00 UTC and can also be started manually from Git
 4. Configure the OAuth client ID and secret as Worker secrets.
 5. Open `/admin/storage` as an Admin or Super Admin.
 6. Connect each account to its fixed slot (primary, secondary, archive).
-7. The app requests offline access and the `drive.file` scope. It creates a dedicated `TMT OFFICIAL Backups` folder in each account.
+7. The app requests offline access and the `drive.file` scope. If the Google OAuth consent screen is External and left in Testing mode, Google expires refresh tokens after 7 days for Drive scopes. Move the OAuth app to an appropriate production publishing status before relying on unattended weekly backups; Google may require verification depending on the requested scopes and app configuration. See [Google's refresh-token rules](https://developers.google.com/identity/protocols/oauth2#expiration) and [production-readiness guidance](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview). It creates a dedicated `TMT OFFICIAL Backups` folder in each account.
 8. Each slot must use a different Google account. The callback rejects an account already assigned to another slot.
 
 OAuth refresh tokens are encrypted in D1 using AES-256-GCM. They are never returned to the browser.
