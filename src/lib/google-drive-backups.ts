@@ -14,7 +14,7 @@ function decodeKey(raw: string): Uint8Array {
   const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  if (bytes.length !== 32) throw new Error("BACKUP_ENCRYPTION_KEY must be 32 bytes (64-char hex or base64).");
+  if (bytes.length !== 32) throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY must be 32 bytes (64-char hex or base64).");
   return bytes;
 }
 
@@ -103,12 +103,12 @@ export async function uploadBackupToDrive(input: {
     input.slot
   );
   if (!connection) throw new Error(`Drive destination ${input.slot} is not connected.`);
-  if (!input.env.BACKUP_ENCRYPTION_KEY) throw new Error("BACKUP_ENCRYPTION_KEY is not configured.");
+  if (!input.env.GOOGLE_TOKEN_ENCRYPTION_KEY) throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY is not configured.");
 
   const refreshToken = await decryptSecret(
     connection.refresh_token_ciphertext,
     connection.refresh_token_iv,
-    input.env.BACKUP_ENCRYPTION_KEY
+    input.env.GOOGLE_TOKEN_ENCRYPTION_KEY
   );
   const accessToken = await getDriveAccessToken(refreshToken, input.env);
   const folderId = await ensureBackupFolder(accessToken, connection.folder_id);
