@@ -52,4 +52,4 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 
 // Makes D1 / R2 bindings available to `next dev` through Wrangler's platform proxy.
-initOpenNextCloudflareForDev({ configPath: "./wrangler.dev.jsonc" });
+initOpenNextCloudflareForDev({ configPath: "./freebuff.wrangler.jsonc" });

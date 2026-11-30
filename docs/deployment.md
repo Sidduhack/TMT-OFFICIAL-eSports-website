@@ -90,12 +90,23 @@ password.
 
 1. `sites_create` a project, then `sites_add_storage` with kind `d1` and binding name `DB`, and kind
    `r2` with binding name `FILES`, for the environment you are deploying (`preview` first).
-2. Apply the schema to that database once it exists:
-   `npx wrangler d1 execute <db-name> --remote --file=./src/db/migrations/0001_init.sql`.
-3. `sites_prepare_next` builds the project and returns a `manifestPath`.
-4. `sites_deploy` with that manifest and a fresh `requestId`.
-5. Deploy once, then add secrets through Sites → Secrets (`SETUP_TOKEN`, optional `RESEND_API_KEY`,
-   `APP_URL`). Secrets never belong in the repository or in chat.
+2. `sites_prepare_next` builds the project and returns a `manifestPath`.
+3. `sites_deploy` with that manifest and a fresh `requestId`.
+4. Add secrets through Sites → Secrets (`SETUP_TOKEN`, optional `RESEND_API_KEY`, `APP_URL`).
+   Secrets never belong in the repository or in chat.
+5. Initialise the database. A platform-provisioned D1 has no shell access, so the schema is applied
+   by the app itself once:
+
+   ```bash
+   curl -s https://<site-origin>/api/bootstrap          # {"initialised":false}
+   curl -s -X POST https://<site-origin>/api/bootstrap  # {"ok":true,"applied":true,...}
+   ```
+
+   The endpoint runs `src/db/migrations/0001_init.sql` (bundled as `src/lib/schema-statements.ts`),
+   every statement uses `CREATE ... IF NOT EXISTS`, so it is safe to retry, and it becomes a no-op
+   as soon as the `users` table exists. It never inserts rows, accounts or passwords. After editing
+   the migration, regenerate the bundle with `node scripts/emit-schema.mjs`.
+   On a database you own, `npx wrangler d1 execute <db-name> --remote --file=...` still works.
 6. Visit `/setup` on the deployed origin to create the first Super Admin.
 
 The platform injects `DB` and `FILES` bindings; do not hard-code credentials. Preview and production
