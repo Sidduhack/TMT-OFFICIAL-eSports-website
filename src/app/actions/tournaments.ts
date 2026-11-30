@@ -96,7 +96,7 @@ export async function registerForTournamentAction(
            SELECT ?, ?, ?, ?, ?, NULL, NULL, ?, ?
             WHERE (
               SELECT COUNT(*) FROM tournament_registrations
-               WHERE tournament_id = ? AND status IN ('confirmed','under_review')
+               WHERE tournament_id = ? AND status IN ('confirmed','under_review','pending_payment')
             ) < ?`,
           registrationId,
           tournament.id,
@@ -114,8 +114,13 @@ export async function registerForTournamentAction(
     throw error;
   }
 
-  await notifyUser({
-    userId: user.id,
+  const registrationRecipients = teamId
+    ? (await all<{ user_id: string }>(
+        "SELECT user_id FROM team_members WHERE team_id = ?",
+        teamId
+      )).map((member) => member.user_id)
+    : [user.id];
+  await notifyUsers(registrationRecipients, {
     title: "Registration received",
     body: `Your registration for ${tournament.title} is awaiting organiser approval. Your slot will be assigned after approval.`,
     type: "info",
