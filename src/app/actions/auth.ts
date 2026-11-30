@@ -31,7 +31,7 @@ import {
   registerSchema,
 } from "@/lib/validation";
 
-const APP_URL = process.env.APP_URL || "https://tmt-official.app";
+const APP_URL = process.env.APP_URL || "https://ff.tmtofficial.in";
 function safeNext(value: FormDataEntryValue | null): string {
   const next = typeof value === "string" ? value : "";
   if (!next.startsWith("/") || next.startsWith("//")) return "/dashboard";
@@ -156,10 +156,23 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
     return fail("This account is suspended. Contact support@tmtofficial.in for help.");
   }
 
+  const requestHeaders = await headers();
+  const requestHost = (
+    requestHeaders.get("x-forwarded-host") ??
+    requestHeaders.get("host") ??
+    ""
+  ).split(",")[0].trim().split(":")[0].toLowerCase();
+  const isAdminHost = requestHost === "admin.tmtofficial.in";
+  const staffRoles = ["super_admin", "admin", "tournament_manager", "payment_manager"];
+  if (isAdminHost && !staffRoles.includes(user.role)) {
+    return fail("This account does not have staff access.");
+  }
+
   await execute("UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?", nowIso(), nowIso(), user.id);
   await createSession(user.id);
   await logAudit({ actorId: user.id, actorEmail: user.email, action: "login_success", entityType: "user", entityId: user.id, ip });
-  redirect(safeNext(formData.get("next")));
+  const next = safeNext(formData.get("next"));
+  redirect(isAdminHost ? (next.startsWith("/admin") ? next : "/admin") : next);
 }
 
 export async function logoutAction(): Promise<void> {
