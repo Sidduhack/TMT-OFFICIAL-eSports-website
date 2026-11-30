@@ -7,7 +7,7 @@ import { archiveTournamentAction, deleteTournamentAction } from "@/app/actions/a
 import { requireRole } from "@/lib/auth";
 import { rolesWith } from "@/lib/rbac";
 import { listAdminTournaments } from "@/lib/admin-queries";
-import { formatDate, formatMatchTime, modeLabel, tournamentStatusMeta } from "@/lib/format";
+import { formatDate, formatINR, formatMatchTime, modeLabel, tournamentStatusMeta } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tournaments admin" };
