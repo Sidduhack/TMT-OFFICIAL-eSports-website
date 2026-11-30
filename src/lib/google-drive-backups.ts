@@ -41,18 +41,6 @@ export async function decryptSecret(ciphertext: string, iv: string, rawKey: stri
   return new TextDecoder().decode(plain);
 }
 
-export async function encryptBackup(archive: Uint8Array, rawKey: string): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey("raw", decodeKey(rawKey), "AES-GCM", false, ["encrypt"]);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, archive));
-  const magic = new TextEncoder().encode("TMTBKUP1");
-  const result = new Uint8Array(magic.length + iv.length + encrypted.length);
-  result.set(magic, 0);
-  result.set(iv, magic.length);
-  result.set(encrypted, magic.length + iv.length);
-  return result;
-}
-
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
