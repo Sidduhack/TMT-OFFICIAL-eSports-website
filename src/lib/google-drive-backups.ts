@@ -110,7 +110,19 @@ export async function uploadBackupToDrive(input: {
     connection.refresh_token_iv,
     input.env.GOOGLE_TOKEN_ENCRYPTION_KEY
   );
-  const accessToken = await getDriveAccessToken(refreshToken, input.env);
+  let accessToken: string;
+  try {
+    accessToken = await getDriveAccessToken(refreshToken, input.env);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("invalid_grant")) {
+      await execute(
+        "UPDATE google_drive_connections SET status = 'error', updated_at = ? WHERE id = ?",
+        new Date().toISOString(),
+        connection.id
+      );
+    }
+    throw error;
+  }
   const folderId = await ensureBackupFolder(accessToken, connection.folder_id);
   if (folderId !== connection.folder_id) {
     await execute("UPDATE google_drive_connections SET folder_id = ?, last_verified_at = ?, updated_at = ? WHERE id = ?",
