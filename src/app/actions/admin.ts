@@ -69,6 +69,25 @@ export async function saveTournamentAction(
   const existing = id ? await getTournamentById(id) : null;
   if (id && !existing) return fail("Tournament not found.");
 
+  if (existing) {
+    const activeRegistrations = (existing.confirmed_count ?? 0) + (existing.pending_count ?? 0);
+    if (data.maxSlots < activeRegistrations) {
+      return fail(`Maximum slots cannot be lower than the ${activeRegistrations} reserved or confirmed registrations.`);
+    }
+    if (existing.game_mode !== data.gameMode) {
+      const linkedData = await one<{ count: number }>(
+        `SELECT
+           (SELECT COUNT(*) FROM teams WHERE tournament_id = ?) +
+           (SELECT COUNT(*) FROM tournament_registrations WHERE tournament_id = ?) AS count`,
+        existing.id,
+        existing.id
+      );
+      if ((linkedData?.count ?? 0) > 0) {
+        return fail("Tournament format cannot change after teams or registrations have been created.");
+      }
+    }
+  }
+
   let bannerUrl = existing?.banner_url ?? null;
   const bannerFile = formData.get("banner");
   if (bannerFile && typeof bannerFile !== "string" && bannerFile.size > 0) {
