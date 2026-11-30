@@ -4,8 +4,8 @@ Operating manual for the TMT OFFICIAL free-match MVP.
 
 ## 1. First run
 
-1. Deploy (or start locally) and open `/setup`.
-2. Create the Super Admin using a strong password. The setup route disables itself once an account exists.
+1. Configure the required `SETUP_TOKEN` as a server-side secret, then deploy (or start locally) and open `/setup`.
+2. Create the Super Admin using the setup token and a strong password. The setup route disables itself once an account exists.
 3. Configure support email, social links, response-time copy and announcement banner in **Settings**.
 4. Add real homepage banners, YouTube videos and sponsor details under **Content**. Empty sections stay hidden.
 
@@ -27,11 +27,11 @@ Keep at least one active Super Admin account and preferably a second trusted adm
 
 **Entry fee:** All tournaments must be free. The admin form sets the entry fee to ₹0, and the server rejects any attempt to create or update a paid tournament.
 
-**Registration:** Players register for solo events directly. Duo/squad leaders create a team, invite players and register the team when the roster meets the format requirement. Free registrations confirm instantly and receive a slot, subject to available capacity.
+**Registration:** Players register for solo events directly. Duo/squad leaders create a team, invite players and submit the team when the roster meets the format requirement. Every free registration reserves capacity in a pending state; it does not receive a slot or room access yet. An admin or tournament manager must open the tournament in the admin panel and approve or reject each request. Approval assigns the next available slot. Rejected or cancelled players can submit again while registration remains open.
 
 **Close the lobby:** Set status to `full` when slots are taken and `live` at match time. Registration is rejected server-side when the event is not accepting registrations or its deadline has passed.
 
-**Match room:** Open the tournament, enter Room ID, password and optional instructions, then publish. Confirmed participants can reveal credentials; each reveal is audited.
+**Match room:** Open the tournament, enter Room ID, password and optional instructions, then publish. Only approved (confirmed) participants can reveal credentials; each reveal is audited. Team rosters are locked as soon as a registration is submitted, preventing late invitations from gaining room access.
 
 **Results:** Results → choose the tournament → enter placement and kills per participant → **Publish results**. Publication updates leaderboard windows and notifies players.
 
@@ -42,7 +42,8 @@ Keep at least one active Super Admin account and preferably a second trusted adm
 - Search player accounts, inspect registrations, suspend abusive accounts and manage staff roles.
 - Review team rosters, remove members and disqualify teams when rules are breached.
 - Players manage teams under `/team`: create, invite by email, accept/decline and maintain their roster.
-- Team size is enforced by format and a player may only belong to one team per tournament.
+- Team size is enforced by format, rosters are limited to six players, and a player may only belong to one team per tournament.
+- Invitations close when the tournament registration deadline passes or a team submits its registration.
 
 ## 5. Content and settings
 
