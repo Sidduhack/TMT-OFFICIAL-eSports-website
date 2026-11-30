@@ -15,6 +15,7 @@ export async function submitPaymentProofAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  return fail("Payments are disabled while TMT OFFICIAL is running free matches only.");
   const user = await requireUser();
   const registrationId = String(formData.get("registrationId") ?? "");
 
@@ -132,6 +133,7 @@ export async function submitPaymentProofAction(
 }
 
 export async function reviewPaymentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return fail("Payment review is disabled while TMT OFFICIAL is running free matches only.");
   const staff = await getSessionUser();
   if (!staff) return fail("Sign in to continue.");
   if (!can(staff.role, "manage_payments")) return fail("You do not have permission to review payments.");
