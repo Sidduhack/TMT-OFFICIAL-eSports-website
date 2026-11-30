@@ -394,11 +394,12 @@ export async function respondToInvitationAction(
   if (invitation.status !== "pending") return fail("This invitation has already been answered.");
 
   if (decision === "reject") {
-    await execute(
-      "UPDATE team_invitations SET status = 'rejected', responded_at = ? WHERE id = ?",
+    const rejected = await execute(
+      "UPDATE team_invitations SET status = 'rejected', responded_at = ? WHERE id = ? AND status = 'pending'",
       nowIso(),
       invitation.id
     );
+    if (rejected.changes === 0) return fail("This invitation has already been answered.");
     await notifyUser({
       userId: invitation.leader_id,
       title: "Invitation declined",
@@ -491,11 +492,12 @@ export async function cancelInvitationAction(_prev: ActionState, formData: FormD
   if (invitation.leader_id !== user.id) return fail("Only the team leader can cancel invitations.");
   if (invitation.status !== "pending") return fail("Only pending invitations can be cancelled.");
 
-  await execute(
-    "UPDATE team_invitations SET status = 'cancelled', responded_at = ? WHERE id = ?",
+  const cancelled = await execute(
+    "UPDATE team_invitations SET status = 'cancelled', responded_at = ? WHERE id = ? AND status = 'pending'",
     nowIso(),
     invitation.id
   );
+  if (cancelled.changes === 0) return fail("This invitation has already been answered.");
   revalidatePath("/team");
   return succeed("Invitation cancelled.");
 }
@@ -550,6 +552,12 @@ export async function leaveTeamAction(_prev: ActionState, formData: FormData): P
   if (team.leader_id === user.id) {
     return fail("Leaders must transfer leadership or delete the team instead of leaving.");
   }
+  const membership = await one<{ id: string }>(
+    "SELECT id FROM team_members WHERE team_id = ? AND user_id = ?",
+    team.id,
+    user.id
+  );
+  if (!membership) return fail("You are not a member of this team.");
   const registration = await one<{ id: string }>(
     "SELECT id FROM tournament_registrations WHERE team_id = ? AND status IN ('confirmed','under_review','pending_payment')",
     team.id
