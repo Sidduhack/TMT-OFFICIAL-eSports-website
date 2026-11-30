@@ -39,12 +39,15 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ sl
   if (!tournament || tournament.archived_at) notFound();
 
   const user = await getSessionUser();
-  const [registration, participants, room, results] = await Promise.all([
+  const [registrationRecord, participants, room, results] = await Promise.all([
     user ? getMyRegistration(tournament.id, user.id) : Promise.resolve(null),
     getTournamentParticipants(tournament.id),
     getRoom(tournament.id),
     getPublishedResults(tournament.id),
   ]);
+  const registration = registrationRecord && ["cancelled", "rejected"].includes(registrationRecord.status)
+    ? null
+    : registrationRecord;
   const team = user && tournament.game_mode !== "solo" ? await getTeamContext(tournament.id, user.id) : null;
 
   const confirmed = participants.filter((p) => p.status === "confirmed");
