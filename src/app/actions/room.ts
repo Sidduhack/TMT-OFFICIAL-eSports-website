@@ -31,7 +31,7 @@ export async function fetchRoomCredentials(tournamentId: string): Promise<RoomCr
       ok: false,
       message:
         access.registration?.status === "under_review" || access.registration?.status === "pending_payment"
-          ? "Your slot is awaiting payment verification."
+          ? "Your registration is awaiting organiser approval."
           : "Only confirmed participants can view room credentials.",
     };
   }
