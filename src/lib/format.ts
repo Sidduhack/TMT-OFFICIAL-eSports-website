@@ -95,7 +95,7 @@ export const tournamentStatusMeta: Record<TournamentStatus, { label: string; ton
 
 export const registrationStatusMeta: Record<RegistrationStatus, { label: string; tone: Tone }> = {
   pending_payment: { label: "Payment Pending", tone: "warning" },
-  under_review: { label: "Under Review", tone: "info" },
+  under_review: { label: "Awaiting Approval", tone: "info" },
   confirmed: { label: "Confirmed", tone: "success" },
   rejected: { label: "Rejected", tone: "danger" },
   cancelled: { label: "Cancelled", tone: "neutral" },
