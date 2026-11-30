@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [cloudflare-direct-deployment]
+    branches: [cloudflare-direct-deployment, feature/google-drive-backups]
   pull_request:
     branches: [main]
 
