@@ -29,10 +29,9 @@ export async function createSuperAdminAction(
   }
 
   const env = await getEnv();
-  if (env.SETUP_TOKEN) {
-    const provided = String(formData.get("setupToken") ?? "");
-    if (provided !== env.SETUP_TOKEN) return fail("Invalid setup token.", { setupToken: "Invalid token" });
-  }
+  if (!env.SETUP_TOKEN) return fail("Setup token is required but not configured. Ask the administrator to set SETUP_TOKEN.", { setupToken: "Missing configuration" });
+  const provided = String(formData.get("setupToken") ?? "");
+  if (provided !== env.SETUP_TOKEN) return fail("Invalid setup token.", { setupToken: "Invalid token" });
 
   const parsed = parseForm(registerSchema, formData);
   if (!parsed.success) return fail("Please fix the highlighted fields.", parsed.errors);

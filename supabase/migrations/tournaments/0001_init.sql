@@ -197,8 +197,8 @@ with (security_invoker = true) as
   join public.tournaments t on t.id = e.tournament_id;
 
 -- ---------------------------------------------------------------------------
--- State transitions (idempotent so edge functions can retry safely)
--- ---------------------------------------------------------------------------
+
+
 create or replace function public.confirm_registration(
   p_registration_id uuid,
   p_payment_id      uuid default null
@@ -210,7 +210,9 @@ set search_path = public, pg_temp
 as $$
 declare
   v_reg  public.tournament_registrations%rowtype;
+  v_tour public.tournaments%rowtype;
   v_slot integer;
+  v_payment public.payments%rowtype;
 begin
   select * into v_reg
   from public.tournament_registrations
@@ -230,11 +232,36 @@ begin
     raise exception 'registration_cancelled' using errcode = 'P0001';
   end if;
 
-  select coalesce(max(r.slot_no), 0) + 1
-    into v_slot
-    from public.tournament_registrations r
-   where r.tournament_id = v_reg.tournament_id
-     and r.status = 'confirmed';
+  -- SEC-02: Payment validation - require approved payment_id when entry_fee > 0
+  select * into v_tour
+  from public.tournaments t
+  where t.id = v_reg.tournament_id;
+
+  if v_tour.entry_fee > 0 then
+    if p_payment_id is null then
+      raise exception 'payment_required' using errcode = 'P0003';
+    end if;
+
+    -- Check that the payment_id is valid and approved
+    select * into v_payment
+    from public.payments p
+    where p.id = p_payment_id
+      and p.registration_id = v_reg.id
+      and p.status = 'approved';
+
+    if not found then
+      raise exception 'invalid_or_unverified_payment' using errcode = 'P0004';
+    end if;
+  end if;
+
+  -- Assign slot and confirm
+  if v_slot is null then
+    select coalesce(max(r.slot_no), 0) + 1
+      into v_slot
+      from public.tournament_registrations r
+     where r.tournament_id = v_reg.tournament_id
+      and r.status = 'confirmed';
+  end if;
 
   update public.tournament_registrations
      set status = 'confirmed',
@@ -245,79 +272,17 @@ begin
   update public.tournaments t
      set status = 'full', updated_at = now()
    where t.id = v_reg.tournament_id
-     and t.status = 'registration_open'
-     and (select count(*) from public.tournament_registrations r
-           where r.tournament_id = t.id and r.status = 'confirmed') >= t.max_slots;
+   and t.status = 'registration_open'
+   and (select count(*) from public.tournament_registrations r
+          where r.tournament_id = t.id and r.status = 'confirmed') >= t.max_slots;
 
   return query
     select r.id, r.status, r.slot_no, false
     from public.tournament_registrations r
     where r.id = p_registration_id;
 end;
-$$;
-
-create or replace function public.reject_registration(
-  p_registration_id uuid,
-  p_note            text default null
-)
-returns table (id uuid, status text, already_processed boolean)
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare v_reg public.tournament_registrations%rowtype;
-begin
-  select * into v_reg from public.tournament_registrations
-  where tournament_registrations.id = p_registration_id for update;
-
-  if not found then
-    raise exception 'registration_not_found' using errcode = 'P0002';
-  end if;
-
-  if v_reg.status in ('rejected','cancelled') then
-    return query select v_reg.id, v_reg.status, true;
-    return;
-  end if;
-
-  update public.tournament_registrations
-     set status = 'rejected',
-         notes = coalesce(p_note, notes),
-         updated_at = now()
-   where tournament_registrations.id = v_reg.id;
-
-  return query select r.id, r.status, false
-  from public.tournament_registrations r where r.id = p_registration_id;
-end;
-$$;
-
--- True only for a confirmed participant of a published room. Used by the
--- room-credentials edge function before any secret leaves the database.
-create or replace function public.can_see_room(p_user_id uuid, p_tournament_id uuid)
-returns boolean
-language sql
-security definer
-set search_path = public, pg_temp
-as $$
-  select exists (
-    select 1
-    from public.tournament_registrations r
-    join public.match_rooms m on m.tournament_id = r.tournament_id
-    where r.tournament_id = p_tournament_id
-      and r.user_id = p_user_id
-      and r.status = 'confirmed'
-      and m.published
-  );
-$$;
-
-create or replace function public.touch_updated_at()
-returns trigger language plpgsql as $$
-begin new.updated_at := now(); return new; end;
-$$;
-
-drop trigger if exists trg_tournaments_touch on public.tournaments;
-create trigger trg_tournaments_touch before update on public.tournaments
-  for each row execute function public.touch_updated_at();
-
+$$;-- State transitions (idempotent so edge functions can retry safely)
+-- ---------------------------------------------------------------------------
 drop trigger if exists trg_teams_touch on public.teams;
 create trigger trg_teams_touch before update on public.teams
   for each row execute function public.touch_updated_at();

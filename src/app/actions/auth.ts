@@ -31,6 +31,7 @@ import {
   registerSchema,
 } from "@/lib/validation";
 
+const APP_URL = process.env.APP_URL || "https://tmt-official.app";
 function safeNext(value: FormDataEntryValue | null): string {
   const next = typeof value === "string" ? value : "";
   if (!next.startsWith("/") || next.startsWith("//")) return "/dashboard";
@@ -203,7 +204,7 @@ export async function requestPasswordResetAction(
       nowIso()
     );
 
-    const link = `${await baseUrl()}/reset-password?token=${token}`;
+    const link = `${APP_URL}/reset-password?token=${token}`;
     const emailSent = await sendEmail({
       to: user.email,
       subject: "Reset your TMT OFFICIAL password",

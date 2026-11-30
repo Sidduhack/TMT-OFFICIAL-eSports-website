@@ -7,7 +7,7 @@ results, leaderboards, and an operations dashboard for the tournament crew.
 Everything on this site is driven by a real Cloudflare D1 database and a real R2 bucket binding —
 no mocked tournaments, no fake payment confirmations, no placeholder admin credentials.
 
-- **Framework:** Next.js 15 (App Router, React Server Components, Server Actions) + React 19 + TypeScript
+- **Framework:** Next.js 16 (App Router, React Server Components, Server Actions) + React 19 + TypeScript
 - **Styling:** Tailwind CSS 3 with a custom cinematic dark/red esports design system
 - **Animation:** Framer Motion, GSAP, and a react-three-fiber hero scene
 - **Data:** Cloudflare D1 (SQLite) through `@opennextjs/cloudflare` bindings

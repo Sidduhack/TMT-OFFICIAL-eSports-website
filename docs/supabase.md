@@ -9,7 +9,7 @@ Nothing here is live yet: no keys are configured, so the existing D1/R2 path
 still serves every page. This document is the design, the migration SQL and the
 cutover plan.
 
-**Git history:** The complete 5‑commit history has been pushed to GitHub at `https://github.com/Sidduhack/TMT-OFFICIAL-eSports-website` (branch `main`, 112 tracked files). The push used a transient credential helper so the token never entered the remote URL, argv or `.git/config`.
+**Git history:** The complete 5‑commit history has been pushed to GitHub at `https://github.com/Sidduhack/TMT-OFFICIAL-eSports-website` (branch `main`, 209 tracked files). The push used a transient credential helper so the token never entered the remote URL, argv or `.git/config`.
 
 
 ```

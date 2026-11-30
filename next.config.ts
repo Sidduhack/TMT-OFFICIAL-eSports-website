@@ -24,20 +24,25 @@ const nextConfig: NextConfig = {
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       {
         // Next.js ships inline RSC bootstrap scripts and the 3D hero needs eval
-        // in development, so inline/eval stay allowed while every other source
-        // is locked to this origin.
+        // in development; in production unsafe-eval is locked down.
         key: "Content-Security-Policy",
-        value: [
-          "default-src 'self'",
-          "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-          "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data: blob:",
-          "font-src 'self' data:",
-          "connect-src 'self'",
-          "frame-ancestors 'none'",
-          "base-uri 'self'",
-          "form-action 'self'",
-        ].join("; "),
+        value: function () {
+          const isDev = process.env.NODE_ENV === "development";
+          const scriptSrc = isDev
+            ? "'self' 'unsafe-inline' 'unsafe-eval'"
+            : "'self' 'unsafe-inline'";
+          return [
+            "default-src 'self'",
+            "script-src " + scriptSrc,
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "font-src 'self' data:",
+            "connect-src 'self'",
+            "frame-ancestors 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+          ].join("; ");
+        }(),
       },
     ];
     return [{ source: "/(.*)", headers: securityHeaders }];
@@ -52,4 +57,5 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 
 // Makes D1 / R2 bindings available to `next dev` through Wrangler's platform proxy.
+// CSP: unsafe-eval allowed only in development; production locks it down (MED-06)
 initOpenNextCloudflareForDev({ configPath: "./freebuff.wrangler.jsonc" });
