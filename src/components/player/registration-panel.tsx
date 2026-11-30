@@ -77,6 +77,18 @@ export function RegistrationPanel({
             </p>
           ) : null}
 
+          {registration.status === "under_review" ? (
+            <Alert tone="info">
+              Your registration is waiting for organiser approval. Your slot and room access will unlock after approval.
+            </Alert>
+          ) : null}
+
+          {registration.status === "rejected" ? (
+            <Alert tone="warning">
+              This registration was not approved. Cancel it below to submit a corrected registration while registration remains open.
+            </Alert>
+          ) : null}
+
           {registration.status === "confirmed" ? (
             <div className="space-y-3">
               <Alert tone="success">
