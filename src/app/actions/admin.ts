@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { all, batch, execute, newId, nowIso, one, slugify } from "@/lib/db";
 import { getClientIp, getSessionUser, sha256Hex } from "@/lib/auth";
 import { can, type Permission } from "@/lib/rbac";
@@ -323,6 +324,109 @@ export async function saveRoomAction(_prev: ActionState, formData: FormData): Pr
   revalidatePath("/admin/matches");
   revalidatePath(`/room/${tournamentId}`);
   return succeed(publish ? "Room details saved and published." : "Room details saved as draft.");
+}
+
+/* ---------------------- free registration approval ---------------------- */
+
+export async function reviewRegistrationAction(formData: FormData): Promise<void> {
+  const { user } = await guard("manage_tournaments");
+  if (!user) redirect("/login");
+
+  const registrationId = String(formData.get("registrationId") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (!registrationId || !["approve", "reject"].includes(decision)) {
+    redirect("/admin/matches?error=invalid-registration-review");
+  }
+
+  const registration = await one<{
+    id: string;
+    tournament_id: string;
+    user_id: string;
+    team_id: string | null;
+    status: string;
+    title: string;
+    slug: string;
+    max_slots: number;
+    full_name: string;
+    email: string;
+  }>(
+    `SELECT r.id, r.tournament_id, r.user_id, r.team_id, r.status,
+            t.title, t.slug, t.max_slots, u.full_name, u.email
+       FROM tournament_registrations r
+       JOIN tournaments t ON t.id = r.tournament_id
+       JOIN users u ON u.id = r.user_id
+      WHERE r.id = ?`,
+    registrationId
+  );
+  if (!registration) redirect("/admin/matches?error=registration-not-found");
+  if (registration.status !== "under_review") {
+    redirect(`/admin/matches/${registration.tournament_id}?error=registration-already-reviewed`);
+  }
+
+  const timestamp = nowIso();
+  if (decision === "approve") {
+    const updated = await execute(
+      `UPDATE tournament_registrations
+          SET status = 'confirmed',
+              slot_no = (SELECT COUNT(*) + 1 FROM tournament_registrations
+                          WHERE tournament_id = ? AND status = 'confirmed'),
+              updated_at = ?
+        WHERE id = ? AND status = 'under_review'
+          AND (SELECT COUNT(*) FROM tournament_registrations
+                WHERE tournament_id = ? AND status = 'confirmed') < ?`,
+      registration.tournament_id,
+      timestamp,
+      registration.id,
+      registration.tournament_id,
+      registration.max_slots
+    );
+    if (updated.changes === 0) {
+      redirect(`/admin/matches/${registration.tournament_id}?error=no-slots`);
+    }
+  } else {
+    const updated = await execute(
+      "UPDATE tournament_registrations SET status = 'rejected', slot_no = NULL, updated_at = ? WHERE id = ? AND status = 'under_review'",
+      timestamp,
+      registration.id
+    );
+    if (updated.changes === 0) {
+      redirect(`/admin/matches/${registration.tournament_id}?error=registration-already-reviewed`);
+    }
+  }
+
+  const recipientIds = registration.team_id
+    ? (await all<{ user_id: string }>(
+        "SELECT user_id FROM team_members WHERE team_id = ?",
+        registration.team_id
+      )).map((member) => member.user_id)
+    : [registration.user_id];
+  await notifyUsers(recipientIds, {
+    title: decision === "approve" ? "Tournament registration approved" : "Tournament registration declined",
+    body: decision === "approve"
+      ? `Your registration for ${registration.title} is approved. Your slot is now confirmed.`
+      : `Your registration for ${registration.title} was not approved. Contact the organisers if you need help.`,
+    type: decision === "approve" ? "success" : "warning",
+    link: "/my-matches",
+  });
+
+  await logAudit({
+    actorId: user.id,
+    actorEmail: user.email,
+    action: decision === "approve" ? "registration_approved" : "registration_rejected",
+    entityType: "registration",
+    entityId: registration.id,
+    meta: { tournamentId: registration.tournament_id, teamId: registration.team_id },
+    ip: await getClientIp(),
+  });
+
+  revalidatePath("/admin/matches");
+  revalidatePath(`/admin/matches/${registration.tournament_id}`);
+  revalidatePath("/admin");
+  revalidatePath("/matches");
+  revalidatePath(`/matches/${registration.slug}`);
+  revalidatePath("/my-matches");
+  revalidatePath("/dashboard");
+  redirect(`/admin/matches/${registration.tournament_id}?notice=registration-${decision}d`);
 }
 
 /* ------------------------------- results --------------------------------- */
