@@ -7,7 +7,6 @@ import { Alert } from "@/components/ui";
 import { SubmitButton } from "@/components/client/submit-button";
 import { showToast } from "@/components/client/toast";
 import { initialActionState } from "@/lib/action-state";
-import { formatINR } from "@/lib/format";
 
 export function RegisterForm({
   tournamentId,
@@ -42,15 +41,13 @@ export function RegisterForm({
       {state.message && !state.ok ? <Alert tone="error">{state.message}</Alert> : null}
 
       <SubmitButton className="w-full" size="lg" disabled={disabled} pendingLabel="Reserving slot…">
-        {label ?? (entryFee > 0 ? `Register · ${formatINR(entryFee)}` : "Register free")}
+        {label ?? "Register free"}
       </SubmitButton>
 
       <p className="text-center text-[11px] leading-relaxed text-steel-500">
         {teamName
-          ? `Registering ${teamName}.`
-          : entryFee > 0
-            ? "Slot is held while the payments team verifies your proof."
-            : "Free entry confirms your slot instantly."}
+          ? `Registering ${teamName}. Free entry confirms the slot instantly.`
+          : "Free entry confirms your slot instantly."}
       </p>
     </form>
   );
