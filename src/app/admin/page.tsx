@@ -8,18 +8,16 @@ import {
   listAllRegistrationsForAdmin,
   listAuditLogs,
   listContactMessages,
-  listPayments,
 } from "@/lib/admin-queries";
-import { formatDateTime, formatINR, paymentStatusMeta, registrationStatusMeta, relativeTime } from "@/lib/format";
+import { formatDateTime, registrationStatusMeta, relativeTime } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin overview" };
 
 export default async function AdminOverviewPage() {
-  const user = await requireRole(["super_admin", "admin", "tournament_manager", "payment_manager"]);
-  const [stats, pendingPayments, registrations, audit, contacts] = await Promise.all([
+  const user = await requireRole(["super_admin", "admin", "tournament_manager"]);
+  const [stats, registrations, audit, contacts] = await Promise.all([
     getAdminStats(),
-    can(user.role, "manage_payments") ? listPayments("under_review", 5) : Promise.resolve([]),
     listAllRegistrationsForAdmin(8),
     can(user.role, "view_audit") ? listAuditLogs(undefined, 8) : Promise.resolve([]),
     listContactMessages(),
@@ -37,67 +35,18 @@ export default async function AdminOverviewPage() {
             Signed in as {user.fullName} · {user.role.replace(/_/g, " ")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {can(user.role, "manage_tournaments") ? (
-            <ButtonLink href="/admin/matches" size="sm">
-              Manage tournaments
-            </ButtonLink>
-          ) : null}
-          {can(user.role, "manage_payments") ? (
-            <ButtonLink href="/admin/payments" variant="secondary" size="sm">
-              Review payments
-            </ButtonLink>
-          ) : null}
-        </div>
+        {can(user.role, "manage_tournaments") ? (
+          <ButtonLink href="/admin/matches" size="sm">Manage tournaments</ButtonLink>
+        ) : null}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard label="Total players" value={stats.players} hint={`${stats.teams} teams registered`} />
         <StatCard label="Tournaments" value={stats.tournaments} hint={`${stats.active_tournaments} active`} />
-        <StatCard
-          label="Pending payments"
-          value={stats.pending_payments}
-          hint={formatINR(stats.revenue_verified) + " verified"}
-        />
-        <StatCard
-          label="Pending registrations"
-          value={stats.pending_registrations}
-          hint={`${stats.completed_matches} matches completed`}
-        />
+        <StatCard label="Completed matches" value={stats.completed_matches} hint="Published match history" />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
-        <section className="panel p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-semibold text-white">Payments awaiting review</h2>
-            <Link href="/admin/payments" className="text-[11px] text-ember-300 hover:text-ember-200">
-              Open queue →
-            </Link>
-          </div>
-          {pendingPayments.length === 0 ? (
-            <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-steel-400">
-              No payments waiting. Every submitted proof has been reviewed.
-            </p>
-          ) : (
-            <div className="mt-3 space-y-2">
-              {pendingPayments.map((payment) => (
-                <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-white">{payment.player_name}</p>
-                    <p className="truncate text-[11px] text-steel-500">
-                      {payment.tournament_title} · ref {payment.reference}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-display text-sm font-semibold text-white">{formatINR(payment.amount)}</span>
-                    <Badge tone={paymentStatusMeta[payment.status].tone}>{paymentStatusMeta[payment.status].label}</Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
+      <div className="grid gap-4 xl:grid-cols-2">
         <section className="panel p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-white">Latest registrations</h2>
@@ -121,34 +70,6 @@ export default async function AdminOverviewPage() {
             </ul>
           )}
         </section>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        {can(user.role, "view_audit") ? (
-          <section className="panel p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-white">Audit trail</h2>
-              <Link href="/admin/audit-logs" className="text-[11px] text-ember-300 hover:text-ember-200">
-                All logs →
-              </Link>
-            </div>
-            {audit.length === 0 ? (
-              <p className="mt-3 text-sm text-steel-400">No audited actions yet.</p>
-            ) : (
-              <ul className="mt-3 space-y-1.5">
-                {audit.map((log) => (
-                  <li key={log.id} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-[11px] hover:bg-white/[0.03]">
-                    <span className="truncate text-steel-300">
-                      <span className="text-white">{log.action.replace(/_/g, " ")}</span>
-                      {log.actor_email ? <span className="text-steel-500"> · {log.actor_email}</span> : null}
-                    </span>
-                    <span className="shrink-0 text-steel-600">{relativeTime(log.created_at)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ) : null}
 
         <section className="panel p-5">
           <div className="flex items-center justify-between">
@@ -177,6 +98,30 @@ export default async function AdminOverviewPage() {
           )}
         </section>
       </div>
+
+      {can(user.role, "view_audit") ? (
+        <section className="panel p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold text-white">Audit trail</h2>
+            <Link href="/admin/audit-logs" className="text-[11px] text-ember-300 hover:text-ember-200">All logs →</Link>
+          </div>
+          {audit.length === 0 ? (
+            <p className="mt-3 text-sm text-steel-400">No audited actions yet.</p>
+          ) : (
+            <ul className="mt-3 space-y-1.5">
+              {audit.map((log) => (
+                <li key={log.id} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-[11px] hover:bg-white/[0.03]">
+                  <span className="truncate text-steel-300">
+                    <span className="text-white">{log.action.replace(/_/g, " ")}</span>
+                    {log.actor_email ? <span className="text-steel-500"> · {log.actor_email}</span> : null}
+                  </span>
+                  <span className="shrink-0 text-steel-600">{relativeTime(log.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       <p className="text-[11px] text-steel-600">
         Roles with access: {rolesWith("manage_tournaments").join(", ")}. All privileged actions are written
