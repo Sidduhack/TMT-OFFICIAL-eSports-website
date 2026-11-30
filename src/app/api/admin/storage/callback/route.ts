@@ -2,7 +2,6 @@ import { getSessionUser, sha256Hex } from "@/lib/auth";
 import { execute, getEnv, one, newId } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { encryptSecret } from "@/lib/google-drive-backups";
-import { redirect } from "next/navigation";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -27,7 +26,7 @@ export async function GET(request: Request) {
   if (error || !code) return Response.redirect(new URL("/admin/storage?error=google-consent-denied", url), 303);
 
   const env = await getEnv();
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.BACKUP_ENCRYPTION_KEY) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_TOKEN_ENCRYPTION_KEY) {
     return Response.redirect(new URL("/admin/storage?error=missing-secrets", url), 303);
   }
   const redirectUri = env.GOOGLE_REDIRECT_URI ?? new URL("/api/admin/storage/callback", url).toString();
@@ -55,7 +54,7 @@ export async function GET(request: Request) {
     return Response.redirect(new URL("/admin/storage?error=google-profile-failed", url), 303);
   }
 
-  const encrypted = await encryptSecret(tokens.refresh_token, env.BACKUP_ENCRYPTION_KEY);
+  const duplicate = await one<{ slot: string }>(\n    "SELECT slot FROM google_drive_connections WHERE account_email = ? AND slot <> ? LIMIT 1",\n    profile.email.toLowerCase(), record.slot\n  );\n  if (duplicate) return Response.redirect(new URL("/admin/storage?error=drive-account-already-used", url), 303);\n\n  const encrypted = await encryptSecret(tokens.refresh_token, env.GOOGLE_TOKEN_ENCRYPTION_KEY);
   const now = new Date().toISOString();
   await execute(
     `INSERT INTO google_drive_connections
