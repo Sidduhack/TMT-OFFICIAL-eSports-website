@@ -26,6 +26,7 @@ export async function registerForTournamentAction(
   const tournament = await getTournamentById(tournamentId);
   if (!tournament) return fail("This tournament no longer exists.");
   if (tournament.archived_at) return fail("This tournament has been archived.");
+  if (tournament.entry_fee !== 0) return fail("This tournament is unavailable while the platform is running free matches only.");
   if (!["registration_open", "upcoming"].includes(tournament.status)) {
     return fail("Registration is not open for this tournament.");
   }
@@ -70,8 +71,7 @@ export async function registerForTournamentAction(
 
   const timestamp = nowIso();
   const registrationId = newId();
-  const needsPayment = tournament.entry_fee > 0;
-  const status = needsPayment ? "pending_payment" : "confirmed";
+  const status = "confirmed";
 
   // Capacity check and insert happen in one statement so two players racing for
   // the last slot cannot both succeed.
@@ -82,7 +82,7 @@ export async function registerForTournamentAction(
        SELECT ?, ?, ?, ?, ?, NULL, NULL, ?, ?
         WHERE (
           SELECT COUNT(*) FROM tournament_registrations
-           WHERE tournament_id = ? AND status IN ('confirmed','pending_payment','under_review')
+           WHERE tournament_id = ? AND status = 'confirmed'
         ) < ?`,
       registrationId,
       tournament.id,
@@ -100,7 +100,7 @@ export async function registerForTournamentAction(
     throw error;
   }
 
-  if (!needsPayment) {
+  {
     await execute(
       `UPDATE tournament_registrations
           SET slot_no = (SELECT COUNT(*) FROM tournament_registrations
@@ -114,24 +114,22 @@ export async function registerForTournamentAction(
 
   await notifyUser({
     userId: user.id,
-    title: needsPayment ? "Registration created — payment pending" : "Slot confirmed",
-    body: needsPayment
-      ? `Complete the ${tournament.entry_fee} INR entry fee and submit your transaction reference to confirm your slot.`
-      : `You are confirmed for ${tournament.title}. Room details appear here before the match.`,
-    type: needsPayment ? "warning" : "success",
+    title: "Slot confirmed",
+    body: `You are confirmed for ${tournament.title}. Room details appear here before the match.`,
+    type: "success",
     link: `/matches/${tournament.slug}`,
   });
 
   const staff = await all<{ id: string }>(
-    "SELECT id FROM users WHERE role IN ('admin','super_admin','tournament_manager','payment_manager') AND status = 'active'"
+    "SELECT id FROM users WHERE role IN ('admin','super_admin','tournament_manager') AND status = 'active'"
   );
   await notifyUsers(
     staff.map((s) => s.id),
     {
-      title: needsPayment ? "New paid registration awaiting proof" : "New confirmed registration",
+      title: "New confirmed registration",
       body: `${user.fullName} registered for ${tournament.title}.`,
       type: "info",
-      link: "/admin/payments",
+      link: "/admin/matches",
     }
   );
 
@@ -148,7 +146,7 @@ export async function registerForTournamentAction(
   revalidatePath("/my-matches");
   revalidatePath("/dashboard");
   return succeed(
-    needsPayment ? "Registration created. Submit payment proof to confirm your slot." : "Slot confirmed. See you in the lobby."
+    "Slot confirmed. See you in the lobby."
   );
 }
 
@@ -192,28 +190,18 @@ export async function cancelRegistrationAction(
   }
   if (registration.status === "cancelled") return succeed("Registration already cancelled.");
 
-  await batch([
-    {
-      sql: "UPDATE tournament_registrations SET status = 'cancelled', slot_no = NULL, updated_at = ? WHERE id = ?",
-      params: [nowIso(), registration.id],
-    },
-    {
-      sql: `UPDATE payments SET status = 'refunded', updated_at = ?
-             WHERE registration_id = ? AND status = 'approved'`,
-      params: [nowIso(), registration.id],
-    },
-  ]);
+  await execute(
+    "UPDATE tournament_registrations SET status = 'cancelled', slot_no = NULL, updated_at = ? WHERE id = ?",
+    nowIso(),
+    registration.id
+  );
 
   const teamMembers = registration.team_id
     ? await all<{ user_id: string }>("SELECT user_id FROM team_members WHERE team_id = ?", registration.team_id)
     : [];
   await notifyUsers([registration.user_id, ...teamMembers.map((m) => m.user_id)], {
     title: "Registration cancelled",
-    body: `Your entry for ${tournament.title} has been cancelled.${
-      tournament.entry_fee > 0 && registration.status === "confirmed"
-        ? " Any approved payment is marked refunded and must be settled manually by the payment team."
-        : ""
-    }`,
+    body: `Your free registration for ${tournament.title} has been cancelled.`,
     type: "warning",
     link: "/my-matches",
   });
