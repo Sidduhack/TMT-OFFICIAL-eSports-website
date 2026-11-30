@@ -9,10 +9,13 @@ export async function GET(request: Request) {
   const code = url.searchParams.get("code") ?? "";
   const error = url.searchParams.get("error");
   const user = await getSessionUser();
+
   if (!user || !can(user.role, "manage_settings")) {
     return Response.redirect(new URL("/login?next=/admin/storage", url), 303);
   }
-  if (!state || state.length > 128) return Response.redirect(new URL("/admin/storage?error=invalid-state", url), 303);
+  if (!state || state.length > 128) {
+    return Response.redirect(new URL("/admin/storage?error=invalid-state", url), 303);
+  }
 
   const stateHash = await sha256Hex(state);
   const record = await one<{ slot: string; created_by: string; expires_at: number }>(
@@ -20,10 +23,13 @@ export async function GET(request: Request) {
     stateHash
   );
   await execute("DELETE FROM google_drive_oauth_states WHERE state_hash = ?", stateHash);
+
   if (!record || record.created_by !== user.id || record.expires_at < Math.floor(Date.now() / 1000)) {
     return Response.redirect(new URL("/admin/storage?error=expired-state", url), 303);
   }
-  if (error || !code) return Response.redirect(new URL("/admin/storage?error=google-consent-denied", url), 303);
+  if (error || !code) {
+    return Response.redirect(new URL("/admin/storage?error=google-consent-denied", url), 303);
+  }
 
   const env = await getEnv();
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_TOKEN_ENCRYPTION_KEY) {
@@ -54,7 +60,17 @@ export async function GET(request: Request) {
     return Response.redirect(new URL("/admin/storage?error=google-profile-failed", url), 303);
   }
 
-  const duplicate = await one<{ slot: string }>(\n    "SELECT slot FROM google_drive_connections WHERE account_email = ? AND slot <> ? LIMIT 1",\n    profile.email.toLowerCase(), record.slot\n  );\n  if (duplicate) return Response.redirect(new URL("/admin/storage?error=drive-account-already-used", url), 303);\n\n  const encrypted = await encryptSecret(tokens.refresh_token, env.GOOGLE_TOKEN_ENCRYPTION_KEY);
+  const email = profile.email.toLowerCase();
+  const duplicate = await one<{ slot: string }>(
+    "SELECT slot FROM google_drive_connections WHERE account_email = ? AND slot <> ? LIMIT 1",
+    email,
+    record.slot
+  );
+  if (duplicate) {
+    return Response.redirect(new URL("/admin/storage?error=drive-account-already-used", url), 303);
+  }
+
+  const encrypted = await encryptSecret(tokens.refresh_token, env.GOOGLE_TOKEN_ENCRYPTION_KEY);
   const now = new Date().toISOString();
   await execute(
     `INSERT INTO google_drive_connections
@@ -69,7 +85,11 @@ export async function GET(request: Request) {
        last_verified_at = NULL,
        created_by = excluded.created_by,
        updated_at = excluded.updated_at`,
-    newId(), record.slot, profile.email.toLowerCase(), encrypted.ciphertext, encrypted.iv, user.id, now, now
+    newId(), record.slot, email, encrypted.ciphertext, encrypted.iv, user.id, now, now
   );
-  return Response.redirect(new URL(`/admin/storage?connected=${encodeURIComponent(record.slot)}`, url), 303);
+
+  return Response.redirect(
+    new URL(`/admin/storage?connected=${encodeURIComponent(record.slot)}`, url),
+    303
+  );
 }
