@@ -188,6 +188,16 @@ export async function getRoom(tournamentId: string): Promise<RoomRow | null> {
   return one<RoomRow>("SELECT * FROM match_rooms WHERE tournament_id = ?", tournamentId);
 }
 
+export type RoomPreview = Pick<RoomRow, "instructions" | "published">;
+
+/** Safe room-page projection: never loads room_code or room_password. */
+export async function getRoomPreview(tournamentId: string): Promise<RoomPreview | null> {
+  return one<RoomPreview>(
+    "SELECT instructions, published FROM match_rooms WHERE tournament_id = ?",
+    tournamentId
+  );
+}
+
 export type RoomAccess = {
   authorized: boolean;
   registration: RegistrationRow | null;
