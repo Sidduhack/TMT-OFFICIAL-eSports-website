@@ -16,6 +16,7 @@ no mocked tournaments, no fake payment confirmations, no placeholder admin crede
 
 ---
 
+
 ## 1. What is included
 
 ### Public site
