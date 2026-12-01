@@ -5,7 +5,7 @@ import { Alert, Badge, ButtonLink, Divider } from "@/components/ui";
 import { Countdown } from "@/components/site/countdown";
 import { RoomCredentials } from "@/components/player/room-credentials";
 import { requireUser } from "@/lib/auth";
-import { getRoom, getRoomAccess, getTournamentById } from "@/lib/queries";
+import { getRoomAccess, getRoomPreview, getTournamentById } from "@/lib/queries";
 import { formatDate, formatMatchTime, modeLabel, tournamentStatusMeta } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export default async function RoomPage({ params }: { params: Promise<{ matchId: 
   const tournament = await getTournamentById(matchId);
   if (!tournament) notFound();
 
-  const [access, room] = await Promise.all([getRoomAccess(tournament.id, user.id), getRoom(tournament.id)]);
+  const [access, room] = await Promise.all([getRoomAccess(tournament.id, user.id), getRoomPreview(tournament.id)]);
   const statusMeta = tournamentStatusMeta[tournament.status];
   const roomReady = Boolean(room?.published);
 
