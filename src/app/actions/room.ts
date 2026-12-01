@@ -1,7 +1,7 @@
 "use server";
 
 import { getClientIp, getSessionUser } from "@/lib/auth";
-import { logAudit } from "@/lib/audit";
+import { logAuditRequired } from "@/lib/audit";
 import { getRoom, getRoomAccess, getTournamentById } from "@/lib/queries";
 
 export type RoomCredentialResult = {
@@ -44,13 +44,18 @@ export async function fetchRoomCredentials(tournamentId: string): Promise<RoomCr
     return { ok: false, message: "Room details are unavailable for this tournament." };
   }
 
-  await logAudit({
+  await logAuditRequired({
     actorId: user.id,
     actorEmail: user.email,
     action: "room_credentials_viewed",
     entityType: "tournament",
     entityId: tournamentId,
-    meta: { viaTeam: access.viaTeam, tournament: tournament.title },
+    meta: {
+      accessType: isStaff ? "staff" : access.viaTeam ? "team_participant" : "participant",
+      actorRole: user.role,
+      viaTeam: access.viaTeam,
+      tournament: tournament.title,
+    },
     ip: await getClientIp(),
   });
 
