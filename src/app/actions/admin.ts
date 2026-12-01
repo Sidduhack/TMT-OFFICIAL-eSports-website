@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { all, batch, execute, newId, nowIso, one, slugify } from "@/lib/db";
 import { getClientIp, getSessionUser, sha256Hex } from "@/lib/auth";
 import { can, type Permission } from "@/lib/rbac";
-import { logAudit } from "@/lib/audit";
+import { logAudit, logAuditRequired } from "@/lib/audit";
 import { notifyUser, notifyUsers } from "@/lib/notifications";
 import { deleteStoredFile, uploadImage, UploadError } from "@/lib/files";
 import { setSetting } from "@/lib/settings";
@@ -308,12 +308,14 @@ export async function saveRoomAction(_prev: ActionState, formData: FormData): Pr
     });
   }
 
-  await logAudit({
+  await logAuditRequired({
     actorId: user.id,
     actorEmail: user.email,
     action: publish ? "room_published" : "room_updated",
     entityType: "tournament",
     entityId: tournamentId,
+    meta: { actorRole: user.role, published: Boolean(publish) },
+    ip: await getClientIp(),
   });
 
   revalidatePath("/admin/matches");
