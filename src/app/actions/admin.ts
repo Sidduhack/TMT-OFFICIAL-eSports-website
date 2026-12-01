@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { all, batch, execute, newId, nowIso, one, slugify } from "@/lib/db";
 import { getClientIp, getSessionUser, sha256Hex } from "@/lib/auth";
 import { can, type Permission } from "@/lib/rbac";
-import { logAudit, logAuditRequired } from "@/lib/audit";
+import { logAudit } from "@/lib/audit";
 import { notifyUser, notifyUsers } from "@/lib/notifications";
 import { deleteStoredFile, uploadImage, UploadError } from "@/lib/files";
 import { setSetting } from "@/lib/settings";
@@ -272,28 +272,37 @@ export async function saveRoomAction(_prev: ActionState, formData: FormData): Pr
   const publish = formData.get("published") ? 1 : 0;
   const timestamp = nowIso();
 
-  await execute(
-    `INSERT INTO match_rooms
-       (id, tournament_id, room_code, room_password, instructions, published, published_at, updated_by, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(tournament_id) DO UPDATE SET
-       room_code = excluded.room_code,
-       room_password = excluded.room_password,
-       instructions = excluded.instructions,
-       published = excluded.published,
-       published_at = CASE WHEN excluded.published = 1 THEN excluded.updated_at ELSE NULL END,
-       updated_by = excluded.updated_by,
-       updated_at = excluded.updated_at`,
-    newId(),
-    tournamentId,
-    parsed.data.roomCode.trim(),
-    parsed.data.roomPassword.trim(),
-    parsed.data.instructions || null,
-    publish,
-    publish ? timestamp : null,
-    user.id,
-    timestamp
-  );
+  const auditIp = await getClientIp();
+  await batch([
+    {
+      sql: `INSERT INTO match_rooms
+        (id, tournament_id, room_code, room_password, instructions, published, published_at, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(tournament_id) DO UPDATE SET
+         room_code = excluded.room_code,
+         room_password = excluded.room_password,
+         instructions = excluded.instructions,
+         published = excluded.published,
+         published_at = CASE WHEN excluded.published = 1 THEN excluded.updated_at ELSE NULL END,
+         updated_by = excluded.updated_by,
+         updated_at = excluded.updated_at`,
+      params: [
+        newId(), tournamentId, parsed.data.roomCode.trim(), parsed.data.roomPassword.trim(),
+        parsed.data.instructions || null, publish, publish ? timestamp : null, user.id, timestamp,
+      ],
+    },
+    {
+      sql: `INSERT INTO audit_logs
+        (id, actor_id, actor_email, action, entity_type, entity_id, meta, ip, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [
+        newId(), user.id, user.email, publish ? "room_published" : "room_updated",
+        "tournament", tournamentId,
+        JSON.stringify({ actorRole: user.role, published: Boolean(publish) }).slice(0, 4000),
+        auditIp, timestamp,
+      ],
+    },
+  ]);
 
   if (publish) {
     const participants = await all<{ user_id: string }>(
@@ -307,16 +316,6 @@ export async function saveRoomAction(_prev: ActionState, formData: FormData): Pr
       link: `/room/${tournament.id}`,
     });
   }
-
-  await logAuditRequired({
-    actorId: user.id,
-    actorEmail: user.email,
-    action: publish ? "room_published" : "room_updated",
-    entityType: "tournament",
-    entityId: tournamentId,
-    meta: { actorRole: user.role, published: Boolean(publish) },
-    ip: await getClientIp(),
-  });
 
   revalidatePath("/admin/matches");
   revalidatePath(`/room/${tournamentId}`);
