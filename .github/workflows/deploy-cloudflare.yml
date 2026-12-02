@@ -1,10 +1,16 @@
 name: Deploy Cloudflare Production
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [feature/google-drive-backups]
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Explicitly confirm production deployment"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
 
 permissions:
   contents: read
@@ -15,18 +21,15 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy verified feature branch to Cloudflare
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'feature/google-drive-backups' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+    name: Manually approved production deployment
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    environment: production
+
     steps:
-      - name: Checkout the exact commit that passed CI
+      - name: Checkout selected main commit
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7

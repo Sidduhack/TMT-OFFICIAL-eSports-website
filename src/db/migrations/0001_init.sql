@@ -4,7 +4,6 @@
 -- Timestamps are ISO-8601 UTC strings; money is stored in whole rupees (INTEGER).
 -- ===========================================================================
 
-PRAGMA foreign_keys = ON;
 
 -- ---------------------------------------------------------------------------
 -- Accounts & identity

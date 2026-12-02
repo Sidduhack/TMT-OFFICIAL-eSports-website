@@ -58,4 +58,6 @@ export default nextConfig;
 
 // Makes D1 / R2 bindings available to `next dev` through Wrangler's platform proxy.
 // CSP: unsafe-eval allowed only in development; production locks it down (MED-06)
-initOpenNextCloudflareForDev({ configPath: "./freebuff.wrangler.jsonc" });
+if (process.env.NODE_ENV === "development") {
+  initOpenNextCloudflareForDev({ configPath: "./freebuff.wrangler.jsonc" });
+}

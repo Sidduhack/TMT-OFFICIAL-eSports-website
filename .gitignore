@@ -22,3 +22,6 @@ artifacts/
 /freebuff.open-next.config.ts
 /.open-next/
 /.wrangler/
+
+# Local Supabase CLI state
+supabase/.temp/
