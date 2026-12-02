@@ -11,7 +11,8 @@
     "db:local": "wrangler d1 execute DB --local --file=./src/db/migrations/0001_init.sql --config=./wrangler.dev.jsonc",
     "db:seed:local": "node ./scripts/seed.mjs",
     "cf:build": "opennextjs-cloudflare build",
-    "cf:preview": "opennextjs-cloudflare preview"
+    "cf:preview": "opennextjs-cloudflare preview",
+    "cf:build:prod": "opennextjs-cloudflare build --config=wrangler.jsonc"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
